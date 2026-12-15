@@ -374,6 +374,34 @@ describe("executeLayout", () => {
 			),
 		).toThrow("account __execute__ does not take");
 	});
+
+	test("rejects a call struct with an extra member", () => {
+		const withExtraMember = sierraClass([
+			{
+				type: "struct",
+				name: CALLS,
+				members: [
+					{
+						name: "to",
+						type: "core::starknet::contract_address::ContractAddress",
+					},
+					{ name: "selector", type: "core::felt252" },
+					{ name: "calldata", type: "core::array::Array::<core::felt252>" },
+					{ name: "extra", type: "core::felt252" },
+				],
+			},
+			{
+				type: "function",
+				name: "__execute__",
+				inputs: [{ name: "calls", type: `core::array::Array::<${CALLS}>` }],
+				outputs: [],
+				state_mutability: "external",
+			},
+		]);
+		expect(() => executeLayout(withExtraMember)).toThrow(
+			"account __execute__ does not take a single Array<Call> or Span<Call>",
+		);
+	});
 });
 
 function sierraClass(abi: string | unknown[]) {
