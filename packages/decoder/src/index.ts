@@ -1,2 +1,11 @@
-// Public API of the decoder. Exports land here as modules are added.
-export {};
+export {
+	DecodeError,
+	decodeBool,
+	decodeByteArray,
+	decodeShortString,
+	decodeSigned,
+	decodeU256,
+	decodeUnsigned,
+	FIELD_PRIME,
+	toFelt,
+} from "./felt";
