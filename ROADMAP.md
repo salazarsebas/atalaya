@@ -11,7 +11,7 @@ Each milestone maps to a set of GitHub issues. Dates are intentionally left out 
 
 ## Milestone 2: class registry
 
-- [ ] Track `class_hash` per contract address across blocks, including `replace_class` upgrades
+- [x] Track `class_hash` per contract address across blocks, including `replace_class` upgrades
 - [ ] Cache classes locally so decoding never refetches the same class twice
 
 ## Milestone 3: storage and queries
