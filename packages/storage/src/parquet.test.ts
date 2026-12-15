@@ -37,7 +37,7 @@ const strkRows = await decodeEvents({
 	registry: strkRegistry(),
 	cache: fixtureCache(),
 });
-/** The ETH row of block 2678, unsupported_class. */
+/** The ETH row of block 2678, ok: governor_nominated, declared by the ETH proxy itself. */
 const ethRows = await decodeEvents({
 	headers: [ethHeader],
 	events: ethEvents,
@@ -182,7 +182,7 @@ describe("writeEvents", () => {
 				FROM ${glob()} GROUP BY ALL ORDER BY block_number`,
 			),
 		).toEqual([
-			{ block_number: "2678", decode_status: "unsupported_class", events: "1" },
+			{ block_number: "2678", decode_status: "ok", events: "1" },
 			{ block_number: "8987784", decode_status: "ok", events: "7" },
 			{
 				block_number: "8987785",

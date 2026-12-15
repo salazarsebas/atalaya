@@ -3,9 +3,9 @@ import {
 	type DecodedValue,
 	DecodeError,
 	decodeEvent,
+	hasDefaultEntryPoint,
 	parseClassAbi,
 	UnknownEventError,
-	UnsupportedClassError,
 } from "@atalaya/decoder";
 import {
 	AmbiguousClassError,
@@ -19,14 +19,16 @@ import { type BlockHeader, type EmittedEvent, StorageError } from "./events";
  *
  * - `ambiguous_class`: the contract replaced its class in this block, so either class could have
  *   emitted the event. `class_hash` is null.
- * - `unsupported_class`: the class is Cairo 0, whose ABI is not parsed yet.
- * - `unknown_event`: no event of the class matches the selector.
+ * - `unresolved_proxy`: no event of the class matches the selector, and the class is a Cairo 0
+ *   proxy (it has a raw `__default__` entry point). The event was emitted by the implementation
+ *   the proxy forwards to, whose class is not resolved yet (#20).
+ * - `unknown_event`: no event of the class matches the selector, and the class is not a proxy.
  * - `decode_error`: the felts do not fit the matched event, or the class ABI is malformed.
  */
 export type DecodeStatus =
 	| "ok"
 	| "ambiguous_class"
-	| "unsupported_class"
+	| "unresolved_proxy"
 	| "unknown_event"
 	| "decode_error";
 
@@ -62,9 +64,7 @@ export interface DecodeEventsOptions {
 	cache: Pick<ClassCache, "get">;
 }
 
-type ClassAbi =
-	| { abi: Abi }
-	| { status: "unsupported_class" | "decode_error"; error: string };
+type ClassAbi = { abi: Abi } | { status: "decode_error"; error: string };
 
 /**
  * Encodes decoded fields as JSON text. Bigints become hex strings, `"0x…"`, or `"-0x…"` when
@@ -100,9 +100,11 @@ export function utcDate(timestamp: number): string {
  *
  * Known limit: an event emitted by code running through `library_call` carries the calling
  * contract's address, but its ABI belongs to the library class. Decoding it with the contract's
- * class gives `unknown_event`, or `decode_error` when its selector matches an event of another
- * layout. Only the exact felt count and the type bounds stand between such an event and a wrong
- * `ok`; that is a guard, not a proof. Telling these apart needs traces, like the ambiguous block.
+ * class gives `unknown_event` (`unresolved_proxy` for a Cairo 0 proxy), or `decode_error` when its
+ * selector matches an event of another layout. An implementation event whose name the proxy also
+ * declares decodes with the proxy's layout. Only the exact felt count and the type bounds stand
+ * between such an event and a wrong `ok`; that is a guard, not a proof. Telling these apart needs
+ * traces, like the ambiguous block.
  */
 export async function decodeEvents(
 	options: DecodeEventsOptions,
@@ -127,9 +129,6 @@ export async function decodeEvents(
 				try {
 					return { abi: parseClassAbi(contractClass) };
 				} catch (error) {
-					if (error instanceof UnsupportedClassError) {
-						return { status: "unsupported_class", error: error.message };
-					}
 					if (error instanceof DecodeError) {
 						return { status: "decode_error", error: error.message };
 					}
@@ -239,8 +238,11 @@ async function decodeRow(
 		return {
 			...row,
 			classHash,
-			decodeStatus:
-				error instanceof UnknownEventError ? "unknown_event" : "decode_error",
+			decodeStatus: !(error instanceof UnknownEventError)
+				? "decode_error"
+				: hasDefaultEntryPoint(classAbi.abi)
+					? "unresolved_proxy"
+					: "unknown_event",
 			decodeError: error.message,
 		};
 	}

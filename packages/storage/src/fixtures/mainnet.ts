@@ -30,7 +30,8 @@ export const strk = await json<{
 
 /**
  * One ETH (0x049d3657...4dc7) event of mainnet block 2678, tx 0x4c20b6b8...7210, the class hash
- * `starknet_getClassHashAt` returned for ETH at that block and that class, a Cairo 0 proxy.
+ * `starknet_getClassHashAt` returned for ETH at that block and that class, a Cairo 0 proxy. The
+ * event is `governor_nominated`, which the proxy declares itself.
  */
 export const eth = await json<{
 	address: string;
@@ -41,6 +42,27 @@ export const eth = await json<{
 	block: unknown;
 	class: unknown;
 }>("./mainnet-eth-cairo0.json");
+
+/**
+ * The DAI (0xda114221...6eb3) and ETH (0x049d3657...4dc7) events of mainnet block 60000, tx
+ * 0x659efd2d...39c5, the header of that block and the class hash `starknet_getClassHashAt`
+ * returned for each contract at that block: DAI is a Cairo 0 ERC20 that is not a proxy, ETH the
+ * same proxy class as at block 2678.
+ */
+export const cairo0Block = await json<{
+	blockNumber: number;
+	transactionHash: string;
+	classHashes: Record<string, string>;
+	events: unknown;
+	block: unknown;
+}>("./mainnet-cairo0-60000.json");
+
+/** DAI class 0x1cb96b93...9b46, recorded at block 60000. */
+const dai = (
+	await json<{ dai: { classHash: string; abi: unknown[] } }>(
+		"../../../decoder/src/fixtures/cairo0-classes.json",
+	)
+).dai;
 
 /** State updates of mainnet blocks 8987784 to 8987786 and the STRK upgrade, from the registry tests. */
 const registryFixture = await json<{
@@ -65,8 +87,8 @@ const newStrk = await json<AbiFixture>(
 );
 
 /**
- * The decoder fixtures keep only the ABI of a class, which is all `parseClassAbi` reads from a
- * Sierra class; the empty `sierra_program` only marks it as Sierra.
+ * The decoder fixtures keep only the ABI of a class, which is all `parseClassAbi` reads; the
+ * empty `sierra_program` only marks a class as Sierra and the empty `program` as Cairo 0.
  */
 const sierra = ({ abi, contractClassVersion }: AbiFixture) => ({
 	sierra_program: [],
@@ -78,6 +100,7 @@ const classes = new Map<string, unknown>([
 	[oldStrk.classHash, sierra(oldStrk)],
 	[newStrk.classHash, sierra(newStrk)],
 	[eth.classHash, eth.class],
+	[dai.classHash, { program: "", entry_points_by_type: {}, abi: dai.abi }],
 ]);
 
 /** A class cache over the recorded classes that counts lookups per class hash. */
@@ -122,4 +145,14 @@ export const ethHeader: BlockHeader = parseBlockHeader(eth.block);
 /** Resolves ETH to the class `starknet_getClassHashAt` returned at block 2678. */
 export const ethRegistry = {
 	classHashForEvent: () => eth.classHash,
+};
+
+export const cairo0Events: EmittedEvent[] = parseEmittedEvents(
+	cairo0Block.events,
+);
+export const cairo0Header: BlockHeader = parseBlockHeader(cairo0Block.block);
+
+/** Resolves DAI and ETH to the classes `starknet_getClassHashAt` returned at block 60000. */
+export const cairo0Registry = {
+	classHashForEvent: (address: string) => cairo0Block.classHashes[address],
 };

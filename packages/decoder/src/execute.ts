@@ -1,9 +1,9 @@
 import {
 	type Abi,
 	type AbiFunction,
+	hasDefaultEntryPoint,
 	isCairo0Class,
 	parseClassAbi,
-	UnsupportedClassError,
 } from "./abi";
 import type { AbiType } from "./abi-type";
 import { DecodeError, toFelt } from "./felt";
@@ -27,9 +27,15 @@ export interface RawCall {
 }
 
 export interface DecodedCall extends RawCall {
-	/** ABI name of the called function, or null when the target ABI is unavailable. */
+	/**
+	 * ABI name of the called function, or null when the target ABI is unavailable or the target
+	 * is a Cairo 0 proxy that forwards the selector to its implementation.
+	 */
 	function: string | null;
-	/** Decoded arguments keyed by input name, or null when the target ABI is unavailable. */
+	/**
+	 * Decoded arguments keyed by input name, or null when `function` is null or the function
+	 * takes its calldata raw (Cairo 0 `@raw_input`).
+	 */
 	inputs: DecodedStruct | null;
 }
 
@@ -47,23 +53,50 @@ const ADDRESS_LIMIT = 2n ** 251n;
 
 /**
  * The `__execute__` layout of an account class, as returned by
- * `starknet_getClassAt` for the sender at the block of the transaction. Cairo
- * 0 classes use the legacy layout; their ABI is not checked because most of
- * them are proxies. Sierra classes must declare `__execute__` with a single
+ * `starknet_getClassAt` for the sender at the block of the transaction.
+ *
+ * A Cairo 0 class is `legacy` when it declares `__execute__(call_array_len,
+ * call_array: CallArray*, calldata_len, calldata: felt*)`, `CallArray` being
+ * four felts. A Cairo 0 class without `__execute__` but with a raw
+ * `__default__` is assumed to be an account proxy, also `legacy`: this
+ * function is only meant for transaction senders, and the implementation the
+ * proxy forwards to is not resolved yet (#20).
+ *
+ * A Sierra class is `current` when it declares `__execute__` with a single
  * `Array<Call>` or `Span<Call>` input, `Call` being a struct of a
  * `ContractAddress`, a `felt252` and an `Array<felt252>` or `Span<felt252>`.
+ *
  * Throws `DecodeError` for any other account.
  */
 export function executeLayout(accountClass: unknown): ExecuteLayout {
-	if (isCairo0Class(accountClass)) return "legacy";
+	const cairo0 = isCairo0Class(accountClass);
 	const abi = parseClassAbi(accountClass);
 	const execute = abi.functions.get("__execute__");
+	if (cairo0 && execute === undefined && hasDefaultEntryPoint(abi)) {
+		return "legacy";
+	}
 	if (execute === undefined || execute.kind !== "function") {
 		throw new DecodeError("account class has no __execute__ function");
 	}
-	const [input] = execute.inputs;
+	const inputs = execute.inputs ?? [];
+	if (cairo0) {
+		const [callArray, calldata] = inputs;
+		if (
+			inputs.length !== 2 ||
+			callArray?.type.kind !== "array" ||
+			!isCallArray(abi, callArray.type.element) ||
+			calldata?.type.kind !== "array" ||
+			!isPrimitive(calldata.type.element, "felt252")
+		) {
+			throw new DecodeError(
+				"Cairo 0 account __execute__ does not take (call_array: CallArray*, calldata: felt*)",
+			);
+		}
+		return "legacy";
+	}
+	const [input] = inputs;
 	if (
-		execute.inputs.length !== 1 ||
+		inputs.length !== 1 ||
 		input?.type.kind !== "array" ||
 		!isCall(abi, input.type.element)
 	) {
@@ -72,6 +105,16 @@ export function executeLayout(accountClass: unknown): ExecuteLayout {
 		);
 	}
 	return "current";
+}
+
+/** A Cairo 0 call array entry: `(to, selector, data_offset, data_len)`, four felts. */
+function isCallArray(abi: Abi, type: AbiType): boolean {
+	if (type.kind !== "struct") return false;
+	const members = abi.structs.get(type.name)?.members;
+	return (
+		members?.length === 4 &&
+		members.every((member) => isPrimitive(member.type, "felt252"))
+	);
 }
 
 function isCall(abi: Abi, type: AbiType): boolean {
@@ -178,14 +221,24 @@ function functionBySelector(abi: Abi, key: bigint): AbiFunction | undefined {
 
 /**
  * Decodes the arguments of one call with the ABI of the target class at that
- * block. With a null ABI the call is returned with its raw felts. Throws
- * `UnknownFunctionError` when the selector matches no external or view
- * function and `DecodeError` when the felts do not fit its inputs exactly.
+ * block. The call is returned with its raw felts when the ABI is null, when
+ * the selector matches no function of a Cairo 0 proxy (see
+ * `hasDefaultEntryPoint`), which forwards it to an implementation not resolved
+ * yet (#20), and, with its function name, when the function takes raw input.
+ * Throws `UnknownFunctionError` when the selector matches no external or view
+ * function of any other ABI and `DecodeError` when the felts do not fit its
+ * inputs exactly.
  */
 export function decodeCall(abi: Abi | null, call: RawCall): DecodedCall {
 	if (abi === null) return { ...call, function: null, inputs: null };
 	const fn = functionBySelector(abi, call.selector);
-	if (fn === undefined) throw new UnknownFunctionError(call.selector);
+	if (fn === undefined) {
+		if (hasDefaultEntryPoint(abi)) {
+			return { ...call, function: null, inputs: null };
+		}
+		throw new UnknownFunctionError(call.selector);
+	}
+	if (fn.inputs === null) return { ...call, function: fn.name, inputs: null };
 	const reader = new FeltReader(call.calldata, "calldata");
 	const inputs = Object.fromEntries(
 		fn.inputs.map((param) => [
@@ -211,10 +264,10 @@ function withContext<T>(context: string, decode: () => T): T {
 }
 
 /**
- * Splits an account `__execute__` calldata and decodes every call. `abiOf`
- * returns the ABI of a target at the block of the transaction; when it returns
- * null or throws `UnsupportedClassError` (a Cairo 0 target), that call keeps
- * its raw felts and the others are still decoded. Any other error propagates.
+ * Splits an account `__execute__` calldata and decodes every call with
+ * `decodeCall`. `abiOf` returns the ABI of a target at the block of the
+ * transaction; when it returns null, that call keeps its raw felts and the
+ * others are still decoded. Errors of `abiOf` and `decodeCall` propagate.
  */
 export function decodeExecute(
 	calldata: readonly (string | bigint)[],
@@ -222,15 +275,6 @@ export function decodeExecute(
 	abiOf: (to: bigint) => Abi | null,
 ): DecodedCall[] {
 	return splitExecuteCalldata(calldata, layout).map((call) =>
-		decodeCall(targetAbi(abiOf, call.to), call),
+		decodeCall(abiOf(call.to), call),
 	);
-}
-
-function targetAbi(abiOf: (to: bigint) => Abi | null, to: bigint): Abi | null {
-	try {
-		return abiOf(to);
-	} catch (error) {
-		if (error instanceof UnsupportedClassError) return null;
-		throw error;
-	}
 }

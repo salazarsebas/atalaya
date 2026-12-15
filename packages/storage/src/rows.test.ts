@@ -2,6 +2,9 @@ import { describe, expect, test } from "bun:test";
 import { UnknownClassError } from "@atalaya/registry";
 import { StorageError } from "./events";
 import {
+	cairo0Events,
+	cairo0Header,
+	cairo0Registry,
 	ethEvents,
 	ethHeader,
 	ethRegistry,
@@ -131,8 +134,8 @@ describe("STRK events around its upgrade (blocks 8987784 to 8987786)", () => {
 	});
 });
 
-describe("rows that cannot be decoded", () => {
-	test("a Cairo 0 class is unsupported (ETH, block 2678, tx 0x4c20b6b8...7210)", async () => {
+describe("Cairo 0 classes", () => {
+	test("a proxy's own event decodes with the proxy abi (ETH governor_nominated, block 2678, tx 0x4c20b6b8...7210)", async () => {
 		const rows = await decodeEvents({
 			headers: [ethHeader],
 			events: ethEvents,
@@ -154,8 +157,8 @@ describe("rows that cannot be decoded", () => {
 					"0x49d36570d4e46f48e99674bd3fcc84644ddd6b96f7c741b1562b82f9e004dc7",
 				classHash:
 					"0xd0e183745e9dae3e4e78a8ffedcce0903fc4900beace4e0abf192d4c202da3",
-				eventName: null,
-				eventPath: null,
+				eventName: "governor_nominated",
+				eventPath: [],
 				keys: [
 					"0x3774b0545aabb37c45c1eddc6a7dae57de498aae6d5e3589e362d4b4323a533",
 				],
@@ -163,13 +166,115 @@ describe("rows that cannot be decoded", () => {
 					"0x72a2ca0a2df0eb633441e9c696a1759c0374e3aa04becf5a79c03826231911f",
 					"0x714ae72367a39c17df987cf00f7cbb69c8cdcfa611e69e3511b5d16a23e2ec5",
 				],
-				decoded: null,
-				decodeStatus: "unsupported_class",
-				decodeError: "Cairo 0 classes are not supported",
+				decoded:
+					'{"new_governor_nominee":"0x72a2ca0a2df0eb633441e9c696a1759c0374e3aa04becf5a79c03826231911f","nominated_by":"0x714ae72367a39c17df987cf00f7cbb69c8cdcfa611e69e3511b5d16a23e2ec5"}',
+				decodeStatus: "ok",
+				decodeError: null,
 			},
 		]);
 	});
 
+	test("DAI rows are ok and ETH Transfer rows are unresolved_proxy (block 60000, tx 0x659efd2d...39c5)", async () => {
+		const rows = await decodeEvents({
+			headers: [cairo0Header],
+			events: cairo0Events,
+			registry: cairo0Registry,
+			cache: fixtureCache(),
+		});
+		const DAI =
+			"0xda114221cb83fa859dbdb4c44beeaa0bb37c7537ad5ae66fe5e0efd20e6eb3";
+		const ETH =
+			"0x49d36570d4e46f48e99674bd3fcc84644ddd6b96f7c741b1562b82f9e004dc7";
+		const ACCOUNT =
+			"0x6647e4014f073df9869e288f8a958a094564275f2ab48d2e7c8554990891fd2";
+		const MYSWAP =
+			"0x10884171baf1914edc28d7afb619b40a4051cfae78a094a55d230f19e944a28";
+		const block = {
+			blockNumber: 60000,
+			blockHash:
+				"0x5c800c0b2c6a46f8d158f1ffa800124b237e07da542756a7796ddefbf9053c8",
+			blockTimestamp: 1684660070,
+			date: "2023-05-21",
+			transactionHash:
+				"0x659efd2d551cf68d6b03d6fb8d4f2c8832868b24d09de490ded200d153739c5",
+			transactionIndex: 21,
+		};
+		const dai = {
+			...block,
+			contractAddress: DAI,
+			classHash:
+				"0x1cb96b938da26c060d5fd807eef8b580c49490926393a5eeb408a89f84b9b46",
+			eventPath: [],
+			data: [ACCOUNT, MYSWAP, "0x76484e20ed8b58a1", "0x0"],
+			decodeStatus: "ok" as const,
+			decodeError: null,
+		};
+		const eth = {
+			...block,
+			contractAddress: ETH,
+			classHash:
+				"0xd0e183745e9dae3e4e78a8ffedcce0903fc4900beace4e0abf192d4c202da3",
+			eventName: null,
+			eventPath: null,
+			keys: [TRANSFER],
+			decoded: null,
+			decodeStatus: "unresolved_proxy" as const,
+			decodeError: `selector ${TRANSFER} matches no event in the abi`,
+		};
+		expect(rows).toEqual([
+			{
+				...dai,
+				eventIndex: 0,
+				eventName: "Approval",
+				keys: [
+					"0x134692b230b9e1ffa39098904722134159652b09c5bc41d88d6698779d228ff",
+				],
+				decoded: `{"owner":"${ACCOUNT}","spender":"${MYSWAP}","value":"0x76484e20ed8b58a1"}`,
+			},
+			{
+				...dai,
+				eventIndex: 1,
+				eventName: "Transfer",
+				keys: [TRANSFER],
+				decoded: `{"sender":"${ACCOUNT}","recipient":"${MYSWAP}","value":"0x76484e20ed8b58a1"}`,
+			},
+			{
+				...eth,
+				eventIndex: 2,
+				data: [MYSWAP, ACCOUNT, "0x10a12afbc3ef7c", "0x0"],
+			},
+			{
+				...eth,
+				eventIndex: 3,
+				data: [
+					ACCOUNT,
+					"0x1176a1bd84444c89232ec27754698e5d2e7e1a7f1539f12027f28b23ec9f3d8",
+					"0x15fa091f5446e",
+					"0x0",
+				],
+			},
+		]);
+	});
+
+	test("an unknown selector on a Cairo 0 class that is not a proxy is unknown_event (synthetic: block 60000 DAI Transfer with key 0x1)", async () => {
+		const [transfer] = cairo0Events
+			.filter((event) => event.fromAddress.startsWith("0xda11"))
+			.slice(1);
+		if (transfer === undefined) throw new Error("no DAI Transfer");
+		const [row] = await decodeEvents({
+			headers: [cairo0Header],
+			events: [{ ...transfer, keys: ["0x1"] }],
+			registry: cairo0Registry,
+			cache: fixtureCache(),
+		});
+		expect(row).toMatchObject({
+			decodeStatus: "unknown_event",
+			decodeError: "selector 0x1 matches no event in the abi",
+		});
+	});
+});
+
+describe("rows that cannot be decoded", () => {
 	const last = strkEvents.at(-1);
 	if (last === undefined) throw new Error("empty fixture");
 

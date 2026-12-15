@@ -1,0 +1,1536 @@
+{
+	"source": "starknet_getClass at block 60000 on mainnet, recorded once from starknet-rpc.publicnode.com (spec 0.10.3). Only the abi of each class is kept. The class hash of each contract comes from starknet_getClassHashAt at block 60000, except argentAccount, whose hash is what get_implementation on the Argent proxy returned at that block.",
+	"dai": {
+		"address": "0xda114221cb83fa859dbdb4c44beeaa0bb37c7537ad5ae66fe5e0efd20e6eb3",
+		"blockNumber": 60000,
+		"classHash": "0x1cb96b938da26c060d5fd807eef8b580c49490926393a5eeb408a89f84b9b46",
+		"method": "starknet_getClassHashAt",
+		"abi": [
+			{
+				"members": [
+					{
+						"name": "low",
+						"offset": 0,
+						"type": "felt"
+					},
+					{
+						"name": "high",
+						"offset": 1,
+						"type": "felt"
+					}
+				],
+				"name": "Uint256",
+				"size": 2,
+				"type": "struct"
+			},
+			{
+				"data": [
+					{
+						"name": "user",
+						"type": "felt"
+					}
+				],
+				"keys": [],
+				"name": "Rely",
+				"type": "event"
+			},
+			{
+				"data": [
+					{
+						"name": "user",
+						"type": "felt"
+					}
+				],
+				"keys": [],
+				"name": "Deny",
+				"type": "event"
+			},
+			{
+				"data": [
+					{
+						"name": "sender",
+						"type": "felt"
+					},
+					{
+						"name": "recipient",
+						"type": "felt"
+					},
+					{
+						"name": "value",
+						"type": "Uint256"
+					}
+				],
+				"keys": [],
+				"name": "Transfer",
+				"type": "event"
+			},
+			{
+				"data": [
+					{
+						"name": "owner",
+						"type": "felt"
+					},
+					{
+						"name": "spender",
+						"type": "felt"
+					},
+					{
+						"name": "value",
+						"type": "Uint256"
+					}
+				],
+				"keys": [],
+				"name": "Approval",
+				"type": "event"
+			},
+			{
+				"inputs": [],
+				"name": "decimals",
+				"outputs": [
+					{
+						"name": "res",
+						"type": "felt"
+					}
+				],
+				"stateMutability": "view",
+				"type": "function"
+			},
+			{
+				"inputs": [],
+				"name": "name",
+				"outputs": [
+					{
+						"name": "res",
+						"type": "felt"
+					}
+				],
+				"stateMutability": "view",
+				"type": "function"
+			},
+			{
+				"inputs": [],
+				"name": "symbol",
+				"outputs": [
+					{
+						"name": "res",
+						"type": "felt"
+					}
+				],
+				"stateMutability": "view",
+				"type": "function"
+			},
+			{
+				"inputs": [],
+				"name": "totalSupply",
+				"outputs": [
+					{
+						"name": "res",
+						"type": "Uint256"
+					}
+				],
+				"stateMutability": "view",
+				"type": "function"
+			},
+			{
+				"inputs": [
+					{
+						"name": "user",
+						"type": "felt"
+					}
+				],
+				"name": "balanceOf",
+				"outputs": [
+					{
+						"name": "res",
+						"type": "Uint256"
+					}
+				],
+				"stateMutability": "view",
+				"type": "function"
+			},
+			{
+				"inputs": [
+					{
+						"name": "owner",
+						"type": "felt"
+					},
+					{
+						"name": "spender",
+						"type": "felt"
+					}
+				],
+				"name": "allowance",
+				"outputs": [
+					{
+						"name": "res",
+						"type": "Uint256"
+					}
+				],
+				"stateMutability": "view",
+				"type": "function"
+			},
+			{
+				"inputs": [
+					{
+						"name": "user",
+						"type": "felt"
+					}
+				],
+				"name": "wards",
+				"outputs": [
+					{
+						"name": "res",
+						"type": "felt"
+					}
+				],
+				"stateMutability": "view",
+				"type": "function"
+			},
+			{
+				"inputs": [
+					{
+						"name": "ward",
+						"type": "felt"
+					}
+				],
+				"name": "constructor",
+				"outputs": [],
+				"type": "constructor"
+			},
+			{
+				"inputs": [
+					{
+						"name": "account",
+						"type": "felt"
+					},
+					{
+						"name": "amount",
+						"type": "Uint256"
+					}
+				],
+				"name": "mint",
+				"outputs": [],
+				"type": "function"
+			},
+			{
+				"inputs": [
+					{
+						"name": "account",
+						"type": "felt"
+					},
+					{
+						"name": "amount",
+						"type": "Uint256"
+					}
+				],
+				"name": "burn",
+				"outputs": [],
+				"type": "function"
+			},
+			{
+				"inputs": [
+					{
+						"name": "user",
+						"type": "felt"
+					}
+				],
+				"name": "rely",
+				"outputs": [],
+				"type": "function"
+			},
+			{
+				"inputs": [
+					{
+						"name": "user",
+						"type": "felt"
+					}
+				],
+				"name": "deny",
+				"outputs": [],
+				"type": "function"
+			},
+			{
+				"inputs": [
+					{
+						"name": "recipient",
+						"type": "felt"
+					},
+					{
+						"name": "amount",
+						"type": "Uint256"
+					}
+				],
+				"name": "transfer",
+				"outputs": [
+					{
+						"name": "res",
+						"type": "felt"
+					}
+				],
+				"type": "function"
+			},
+			{
+				"inputs": [
+					{
+						"name": "sender",
+						"type": "felt"
+					},
+					{
+						"name": "recipient",
+						"type": "felt"
+					},
+					{
+						"name": "amount",
+						"type": "Uint256"
+					}
+				],
+				"name": "transferFrom",
+				"outputs": [
+					{
+						"name": "res",
+						"type": "felt"
+					}
+				],
+				"type": "function"
+			},
+			{
+				"inputs": [
+					{
+						"name": "spender",
+						"type": "felt"
+					},
+					{
+						"name": "amount",
+						"type": "Uint256"
+					}
+				],
+				"name": "approve",
+				"outputs": [
+					{
+						"name": "res",
+						"type": "felt"
+					}
+				],
+				"type": "function"
+			},
+			{
+				"inputs": [
+					{
+						"name": "spender",
+						"type": "felt"
+					},
+					{
+						"name": "amount",
+						"type": "Uint256"
+					}
+				],
+				"name": "increaseAllowance",
+				"outputs": [
+					{
+						"name": "res",
+						"type": "felt"
+					}
+				],
+				"type": "function"
+			},
+			{
+				"inputs": [
+					{
+						"name": "spender",
+						"type": "felt"
+					},
+					{
+						"name": "amount",
+						"type": "Uint256"
+					}
+				],
+				"name": "decreaseAllowance",
+				"outputs": [
+					{
+						"name": "res",
+						"type": "felt"
+					}
+				],
+				"type": "function"
+			}
+		]
+	},
+	"argentAccount": {
+		"address": "0x55e85e07618bd85c185b3630e52f1c2e979b89b5e719943d1faba883031c860",
+		"blockNumber": 60000,
+		"classHash": "0x33434ad846cdd5f23eb73ff09fe6fddd568284a0fb7d1be20ee482f044dabe2",
+		"method": "get_implementation",
+		"abi": [
+			{
+				"members": [
+					{
+						"name": "to",
+						"offset": 0,
+						"type": "felt"
+					},
+					{
+						"name": "selector",
+						"offset": 1,
+						"type": "felt"
+					},
+					{
+						"name": "data_offset",
+						"offset": 2,
+						"type": "felt"
+					},
+					{
+						"name": "data_len",
+						"offset": 3,
+						"type": "felt"
+					}
+				],
+				"name": "CallArray",
+				"size": 4,
+				"type": "struct"
+			},
+			{
+				"data": [
+					{
+						"name": "new_signer",
+						"type": "felt"
+					}
+				],
+				"keys": [],
+				"name": "signer_changed",
+				"type": "event"
+			},
+			{
+				"data": [
+					{
+						"name": "new_guardian",
+						"type": "felt"
+					}
+				],
+				"keys": [],
+				"name": "guardian_changed",
+				"type": "event"
+			},
+			{
+				"data": [
+					{
+						"name": "new_guardian",
+						"type": "felt"
+					}
+				],
+				"keys": [],
+				"name": "guardian_backup_changed",
+				"type": "event"
+			},
+			{
+				"data": [
+					{
+						"name": "active_at",
+						"type": "felt"
+					}
+				],
+				"keys": [],
+				"name": "escape_guardian_triggered",
+				"type": "event"
+			},
+			{
+				"data": [
+					{
+						"name": "active_at",
+						"type": "felt"
+					}
+				],
+				"keys": [],
+				"name": "escape_signer_triggered",
+				"type": "event"
+			},
+			{
+				"data": [],
+				"keys": [],
+				"name": "escape_canceled",
+				"type": "event"
+			},
+			{
+				"data": [
+					{
+						"name": "new_guardian",
+						"type": "felt"
+					}
+				],
+				"keys": [],
+				"name": "guardian_escaped",
+				"type": "event"
+			},
+			{
+				"data": [
+					{
+						"name": "new_signer",
+						"type": "felt"
+					}
+				],
+				"keys": [],
+				"name": "signer_escaped",
+				"type": "event"
+			},
+			{
+				"data": [
+					{
+						"name": "new_implementation",
+						"type": "felt"
+					}
+				],
+				"keys": [],
+				"name": "account_upgraded",
+				"type": "event"
+			},
+			{
+				"data": [
+					{
+						"name": "account",
+						"type": "felt"
+					},
+					{
+						"name": "key",
+						"type": "felt"
+					},
+					{
+						"name": "guardian",
+						"type": "felt"
+					}
+				],
+				"keys": [],
+				"name": "account_created",
+				"type": "event"
+			},
+			{
+				"data": [
+					{
+						"name": "hash",
+						"type": "felt"
+					},
+					{
+						"name": "response_len",
+						"type": "felt"
+					},
+					{
+						"name": "response",
+						"type": "felt*"
+					}
+				],
+				"keys": [],
+				"name": "transaction_executed",
+				"type": "event"
+			},
+			{
+				"inputs": [
+					{
+						"name": "call_array_len",
+						"type": "felt"
+					},
+					{
+						"name": "call_array",
+						"type": "CallArray*"
+					},
+					{
+						"name": "calldata_len",
+						"type": "felt"
+					},
+					{
+						"name": "calldata",
+						"type": "felt*"
+					}
+				],
+				"name": "__validate__",
+				"outputs": [],
+				"type": "function"
+			},
+			{
+				"inputs": [
+					{
+						"name": "call_array_len",
+						"type": "felt"
+					},
+					{
+						"name": "call_array",
+						"type": "CallArray*"
+					},
+					{
+						"name": "calldata_len",
+						"type": "felt"
+					},
+					{
+						"name": "calldata",
+						"type": "felt*"
+					}
+				],
+				"name": "__execute__",
+				"outputs": [
+					{
+						"name": "retdata_size",
+						"type": "felt"
+					},
+					{
+						"name": "retdata",
+						"type": "felt*"
+					}
+				],
+				"type": "function"
+			},
+			{
+				"inputs": [
+					{
+						"name": "class_hash",
+						"type": "felt"
+					}
+				],
+				"name": "__validate_declare__",
+				"outputs": [],
+				"type": "function"
+			},
+			{
+				"inputs": [
+					{
+						"name": "selector",
+						"type": "felt"
+					},
+					{
+						"name": "calldata_size",
+						"type": "felt"
+					},
+					{
+						"name": "calldata",
+						"type": "felt*"
+					}
+				],
+				"name": "__validate_deploy__",
+				"outputs": [],
+				"type": "function"
+			},
+			{
+				"inputs": [
+					{
+						"name": "hash",
+						"type": "felt"
+					},
+					{
+						"name": "sig_len",
+						"type": "felt"
+					},
+					{
+						"name": "sig",
+						"type": "felt*"
+					}
+				],
+				"name": "isValidSignature",
+				"outputs": [
+					{
+						"name": "isValid",
+						"type": "felt"
+					}
+				],
+				"stateMutability": "view",
+				"type": "function"
+			},
+			{
+				"inputs": [
+					{
+						"name": "interfaceId",
+						"type": "felt"
+					}
+				],
+				"name": "supportsInterface",
+				"outputs": [
+					{
+						"name": "success",
+						"type": "felt"
+					}
+				],
+				"stateMutability": "view",
+				"type": "function"
+			},
+			{
+				"inputs": [
+					{
+						"name": "signer",
+						"type": "felt"
+					},
+					{
+						"name": "guardian",
+						"type": "felt"
+					}
+				],
+				"name": "initialize",
+				"outputs": [],
+				"type": "function"
+			},
+			{
+				"inputs": [
+					{
+						"name": "implementation",
+						"type": "felt"
+					},
+					{
+						"name": "calldata_len",
+						"type": "felt"
+					},
+					{
+						"name": "calldata",
+						"type": "felt*"
+					}
+				],
+				"name": "upgrade",
+				"outputs": [
+					{
+						"name": "retdata_len",
+						"type": "felt"
+					},
+					{
+						"name": "retdata",
+						"type": "felt*"
+					}
+				],
+				"type": "function"
+			},
+			{
+				"inputs": [
+					{
+						"name": "call_array_len",
+						"type": "felt"
+					},
+					{
+						"name": "call_array",
+						"type": "CallArray*"
+					},
+					{
+						"name": "calldata_len",
+						"type": "felt"
+					},
+					{
+						"name": "calldata",
+						"type": "felt*"
+					}
+				],
+				"name": "execute_after_upgrade",
+				"outputs": [
+					{
+						"name": "retdata_len",
+						"type": "felt"
+					},
+					{
+						"name": "retdata",
+						"type": "felt*"
+					}
+				],
+				"type": "function"
+			},
+			{
+				"inputs": [
+					{
+						"name": "newSigner",
+						"type": "felt"
+					}
+				],
+				"name": "changeSigner",
+				"outputs": [],
+				"type": "function"
+			},
+			{
+				"inputs": [
+					{
+						"name": "newGuardian",
+						"type": "felt"
+					}
+				],
+				"name": "changeGuardian",
+				"outputs": [],
+				"type": "function"
+			},
+			{
+				"inputs": [
+					{
+						"name": "newGuardian",
+						"type": "felt"
+					}
+				],
+				"name": "changeGuardianBackup",
+				"outputs": [],
+				"type": "function"
+			},
+			{
+				"inputs": [],
+				"name": "triggerEscapeGuardian",
+				"outputs": [],
+				"type": "function"
+			},
+			{
+				"inputs": [],
+				"name": "triggerEscapeSigner",
+				"outputs": [],
+				"type": "function"
+			},
+			{
+				"inputs": [],
+				"name": "cancelEscape",
+				"outputs": [],
+				"type": "function"
+			},
+			{
+				"inputs": [
+					{
+						"name": "newGuardian",
+						"type": "felt"
+					}
+				],
+				"name": "escapeGuardian",
+				"outputs": [],
+				"type": "function"
+			},
+			{
+				"inputs": [
+					{
+						"name": "newSigner",
+						"type": "felt"
+					}
+				],
+				"name": "escapeSigner",
+				"outputs": [],
+				"type": "function"
+			},
+			{
+				"inputs": [],
+				"name": "getSigner",
+				"outputs": [
+					{
+						"name": "signer",
+						"type": "felt"
+					}
+				],
+				"stateMutability": "view",
+				"type": "function"
+			},
+			{
+				"inputs": [],
+				"name": "getGuardian",
+				"outputs": [
+					{
+						"name": "guardian",
+						"type": "felt"
+					}
+				],
+				"stateMutability": "view",
+				"type": "function"
+			},
+			{
+				"inputs": [],
+				"name": "getGuardianBackup",
+				"outputs": [
+					{
+						"name": "guardianBackup",
+						"type": "felt"
+					}
+				],
+				"stateMutability": "view",
+				"type": "function"
+			},
+			{
+				"inputs": [],
+				"name": "getEscape",
+				"outputs": [
+					{
+						"name": "activeAt",
+						"type": "felt"
+					},
+					{
+						"name": "type",
+						"type": "felt"
+					}
+				],
+				"stateMutability": "view",
+				"type": "function"
+			},
+			{
+				"inputs": [],
+				"name": "getVersion",
+				"outputs": [
+					{
+						"name": "version",
+						"type": "felt"
+					}
+				],
+				"stateMutability": "view",
+				"type": "function"
+			},
+			{
+				"inputs": [],
+				"name": "getName",
+				"outputs": [
+					{
+						"name": "name",
+						"type": "felt"
+					}
+				],
+				"stateMutability": "view",
+				"type": "function"
+			},
+			{
+				"inputs": [
+					{
+						"name": "hash",
+						"type": "felt"
+					},
+					{
+						"name": "sig_len",
+						"type": "felt"
+					},
+					{
+						"name": "sig",
+						"type": "felt*"
+					}
+				],
+				"name": "is_valid_signature",
+				"outputs": [
+					{
+						"name": "is_valid",
+						"type": "felt"
+					}
+				],
+				"stateMutability": "view",
+				"type": "function"
+			}
+		]
+	},
+	"argentProxy": {
+		"address": "0x55e85e07618bd85c185b3630e52f1c2e979b89b5e719943d1faba883031c860",
+		"blockNumber": 60000,
+		"classHash": "0x25ec026985a3bf9d0cc1fe17326b245dfdc3ff89b8fde106542a3ea56c5a918",
+		"method": "starknet_getClassHashAt",
+		"abi": [
+			{
+				"inputs": [
+					{
+						"name": "implementation",
+						"type": "felt"
+					},
+					{
+						"name": "selector",
+						"type": "felt"
+					},
+					{
+						"name": "calldata_len",
+						"type": "felt"
+					},
+					{
+						"name": "calldata",
+						"type": "felt*"
+					}
+				],
+				"name": "constructor",
+				"outputs": [],
+				"type": "constructor"
+			},
+			{
+				"inputs": [
+					{
+						"name": "selector",
+						"type": "felt"
+					},
+					{
+						"name": "calldata_size",
+						"type": "felt"
+					},
+					{
+						"name": "calldata",
+						"type": "felt*"
+					}
+				],
+				"name": "__default__",
+				"outputs": [
+					{
+						"name": "retdata_size",
+						"type": "felt"
+					},
+					{
+						"name": "retdata",
+						"type": "felt*"
+					}
+				],
+				"type": "function"
+			},
+			{
+				"inputs": [
+					{
+						"name": "selector",
+						"type": "felt"
+					},
+					{
+						"name": "calldata_size",
+						"type": "felt"
+					},
+					{
+						"name": "calldata",
+						"type": "felt*"
+					}
+				],
+				"name": "__l1_default__",
+				"outputs": [],
+				"type": "l1_handler"
+			},
+			{
+				"inputs": [],
+				"name": "get_implementation",
+				"outputs": [
+					{
+						"name": "implementation",
+						"type": "felt"
+					}
+				],
+				"stateMutability": "view",
+				"type": "function"
+			}
+		]
+	},
+	"starkgateProxy": {
+		"address": "0x53c91253bc9682c04929ca02ed00b3e423f6710d2ee7e0d5ebb06f3ecf368a8",
+		"blockNumber": 60000,
+		"classHash": "0x52c7ba99c77fc38dd3346beea6c0753c3471f2e3135af5bb837d6c9523fff62",
+		"method": "starknet_getClassHashAt",
+		"abi": [
+			{
+				"inputs": [],
+				"name": "finalized",
+				"outputs": [
+					{
+						"name": "res",
+						"type": "felt"
+					}
+				],
+				"stateMutability": "view",
+				"type": "function"
+			},
+			{
+				"data": [
+					{
+						"name": "new_governor_nominee",
+						"type": "felt"
+					},
+					{
+						"name": "nominated_by",
+						"type": "felt"
+					}
+				],
+				"keys": [],
+				"name": "governor_nominated",
+				"type": "event"
+			},
+			{
+				"data": [
+					{
+						"name": "cancelled_nominee",
+						"type": "felt"
+					},
+					{
+						"name": "cancelled_by",
+						"type": "felt"
+					}
+				],
+				"keys": [],
+				"name": "nomination_cancelled",
+				"type": "event"
+			},
+			{
+				"data": [
+					{
+						"name": "removed_governor",
+						"type": "felt"
+					},
+					{
+						"name": "removed_by",
+						"type": "felt"
+					}
+				],
+				"keys": [],
+				"name": "governor_removed",
+				"type": "event"
+			},
+			{
+				"data": [
+					{
+						"name": "new_governor",
+						"type": "felt"
+					}
+				],
+				"keys": [],
+				"name": "governance_accepted",
+				"type": "event"
+			},
+			{
+				"inputs": [
+					{
+						"name": "account",
+						"type": "felt"
+					}
+				],
+				"name": "is_governor",
+				"outputs": [
+					{
+						"name": "is_governor_",
+						"type": "felt"
+					}
+				],
+				"stateMutability": "view",
+				"type": "function"
+			},
+			{
+				"inputs": [],
+				"name": "init_governance",
+				"outputs": [],
+				"type": "function"
+			},
+			{
+				"inputs": [
+					{
+						"name": "nominee",
+						"type": "felt"
+					}
+				],
+				"name": "nominate_new_governor",
+				"outputs": [],
+				"type": "function"
+			},
+			{
+				"inputs": [
+					{
+						"name": "cancelee",
+						"type": "felt"
+					}
+				],
+				"name": "cancel_nomination",
+				"outputs": [],
+				"type": "function"
+			},
+			{
+				"inputs": [
+					{
+						"name": "removee",
+						"type": "felt"
+					}
+				],
+				"name": "remove_governor",
+				"outputs": [],
+				"type": "function"
+			},
+			{
+				"inputs": [],
+				"name": "accept_governance",
+				"outputs": [],
+				"type": "function"
+			},
+			{
+				"data": [
+					{
+						"name": "implementation_hash",
+						"type": "felt"
+					},
+					{
+						"name": "eic_hash",
+						"type": "felt"
+					},
+					{
+						"name": "init_vector_len",
+						"type": "felt"
+					},
+					{
+						"name": "init_vector",
+						"type": "felt*"
+					},
+					{
+						"name": "final",
+						"type": "felt"
+					}
+				],
+				"keys": [],
+				"name": "implementation_added",
+				"type": "event"
+			},
+			{
+				"data": [
+					{
+						"name": "implementation_hash",
+						"type": "felt"
+					},
+					{
+						"name": "eic_hash",
+						"type": "felt"
+					},
+					{
+						"name": "init_vector_len",
+						"type": "felt"
+					},
+					{
+						"name": "init_vector",
+						"type": "felt*"
+					},
+					{
+						"name": "final",
+						"type": "felt"
+					}
+				],
+				"keys": [],
+				"name": "implementation_removed",
+				"type": "event"
+			},
+			{
+				"data": [
+					{
+						"name": "implementation_hash",
+						"type": "felt"
+					},
+					{
+						"name": "eic_hash",
+						"type": "felt"
+					},
+					{
+						"name": "init_vector_len",
+						"type": "felt"
+					},
+					{
+						"name": "init_vector",
+						"type": "felt*"
+					}
+				],
+				"keys": [],
+				"name": "implementation_upgraded",
+				"type": "event"
+			},
+			{
+				"data": [
+					{
+						"name": "implementation_hash",
+						"type": "felt"
+					}
+				],
+				"keys": [],
+				"name": "implementation_finalized",
+				"type": "event"
+			},
+			{
+				"inputs": [],
+				"name": "implementation",
+				"outputs": [
+					{
+						"name": "implementation_hash_",
+						"type": "felt"
+					}
+				],
+				"stateMutability": "view",
+				"type": "function"
+			},
+			{
+				"inputs": [
+					{
+						"name": "implementation_hash_",
+						"type": "felt"
+					},
+					{
+						"name": "eic_hash",
+						"type": "felt"
+					},
+					{
+						"name": "init_vector_len",
+						"type": "felt"
+					},
+					{
+						"name": "init_vector",
+						"type": "felt*"
+					},
+					{
+						"name": "final",
+						"type": "felt"
+					}
+				],
+				"name": "implementation_time",
+				"outputs": [
+					{
+						"name": "time",
+						"type": "felt"
+					}
+				],
+				"stateMutability": "view",
+				"type": "function"
+			},
+			{
+				"inputs": [
+					{
+						"name": "implementation_hash_",
+						"type": "felt"
+					},
+					{
+						"name": "eic_hash",
+						"type": "felt"
+					},
+					{
+						"name": "init_vector_len",
+						"type": "felt"
+					},
+					{
+						"name": "init_vector",
+						"type": "felt*"
+					},
+					{
+						"name": "final",
+						"type": "felt"
+					}
+				],
+				"name": "add_implementation",
+				"outputs": [],
+				"type": "function"
+			},
+			{
+				"inputs": [
+					{
+						"name": "implementation_hash_",
+						"type": "felt"
+					},
+					{
+						"name": "eic_hash",
+						"type": "felt"
+					},
+					{
+						"name": "init_vector_len",
+						"type": "felt"
+					},
+					{
+						"name": "init_vector",
+						"type": "felt*"
+					},
+					{
+						"name": "final",
+						"type": "felt"
+					}
+				],
+				"name": "remove_implementation",
+				"outputs": [],
+				"type": "function"
+			},
+			{
+				"inputs": [
+					{
+						"name": "implementation_hash_",
+						"type": "felt"
+					},
+					{
+						"name": "eic_hash",
+						"type": "felt"
+					},
+					{
+						"name": "init_vector_len",
+						"type": "felt"
+					},
+					{
+						"name": "init_vector",
+						"type": "felt*"
+					},
+					{
+						"name": "final",
+						"type": "felt"
+					}
+				],
+				"name": "upgrade_to",
+				"outputs": [],
+				"type": "function"
+			},
+			{
+				"inputs": [
+					{
+						"name": "init_vector_len",
+						"type": "felt"
+					},
+					{
+						"name": "init_vector",
+						"type": "felt*"
+					}
+				],
+				"name": "initialize",
+				"outputs": [],
+				"type": "function"
+			},
+			{
+				"inputs": [
+					{
+						"name": "upgrade_delay_seconds",
+						"type": "felt"
+					}
+				],
+				"name": "constructor",
+				"outputs": [],
+				"type": "constructor"
+			},
+			{
+				"inputs": [
+					{
+						"name": "selector",
+						"type": "felt"
+					},
+					{
+						"name": "calldata_size",
+						"type": "felt"
+					},
+					{
+						"name": "calldata",
+						"type": "felt*"
+					}
+				],
+				"name": "__default__",
+				"outputs": [
+					{
+						"name": "retdata_size",
+						"type": "felt"
+					},
+					{
+						"name": "retdata",
+						"type": "felt*"
+					}
+				],
+				"type": "function"
+			},
+			{
+				"inputs": [
+					{
+						"name": "selector",
+						"type": "felt"
+					},
+					{
+						"name": "calldata_size",
+						"type": "felt"
+					},
+					{
+						"name": "calldata",
+						"type": "felt*"
+					}
+				],
+				"name": "__l1_default__",
+				"outputs": [],
+				"type": "l1_handler"
+			}
+		]
+	},
+	"ozProxy": {
+		"address": "0x10884171baf1914edc28d7afb619b40a4051cfae78a094a55d230f19e944a28",
+		"blockNumber": 60000,
+		"classHash": "0x7e35b811e3d4e2678d037b632a0c8a09a46d82185187762c0d429363e3ef9cf",
+		"method": "starknet_getClassHashAt",
+		"abi": [
+			{
+				"data": [
+					{
+						"name": "implementation",
+						"type": "felt"
+					}
+				],
+				"keys": [],
+				"name": "Upgraded",
+				"type": "event"
+			},
+			{
+				"data": [
+					{
+						"name": "previousAdmin",
+						"type": "felt"
+					},
+					{
+						"name": "newAdmin",
+						"type": "felt"
+					}
+				],
+				"keys": [],
+				"name": "AdminChanged",
+				"type": "event"
+			},
+			{
+				"inputs": [
+					{
+						"name": "implementation_hash",
+						"type": "felt"
+					},
+					{
+						"name": "proxy_admin",
+						"type": "felt"
+					}
+				],
+				"name": "constructor",
+				"outputs": [],
+				"type": "constructor"
+			},
+			{
+				"inputs": [],
+				"name": "getImplementationHash",
+				"outputs": [
+					{
+						"name": "address",
+						"type": "felt"
+					}
+				],
+				"stateMutability": "view",
+				"type": "function"
+			},
+			{
+				"inputs": [],
+				"name": "getAdmin",
+				"outputs": [
+					{
+						"name": "admin",
+						"type": "felt"
+					}
+				],
+				"stateMutability": "view",
+				"type": "function"
+			},
+			{
+				"inputs": [
+					{
+						"name": "selector",
+						"type": "felt"
+					},
+					{
+						"name": "calldata_size",
+						"type": "felt"
+					},
+					{
+						"name": "calldata",
+						"type": "felt*"
+					}
+				],
+				"name": "__default__",
+				"outputs": [
+					{
+						"name": "retdata_size",
+						"type": "felt"
+					},
+					{
+						"name": "retdata",
+						"type": "felt*"
+					}
+				],
+				"type": "function"
+			},
+			{
+				"inputs": [
+					{
+						"name": "selector",
+						"type": "felt"
+					},
+					{
+						"name": "calldata_size",
+						"type": "felt"
+					},
+					{
+						"name": "calldata",
+						"type": "felt*"
+					}
+				],
+				"name": "__l1_default__",
+				"outputs": [],
+				"type": "l1_handler"
+			}
+		]
+	}
+}

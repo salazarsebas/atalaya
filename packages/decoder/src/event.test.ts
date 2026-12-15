@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { parseAbi } from "./abi";
+import { parseCairo0Abi } from "./abi-cairo0";
 import { decodeEvent, type RawEvent, UnknownEventError } from "./event";
 import { DecodeError, FIELD_PRIME } from "./felt";
 import { selector } from "./selector";
@@ -31,6 +32,9 @@ const events = await fixture<{
 	strkApproval: EmittedEvent;
 	legacyTransfer: EmittedEvent;
 	nestedUpgraded: EmittedEvent;
+	daiApproval: EmittedEvent;
+	daiTransfer: EmittedEvent;
+	argentExecuted: EmittedEvent;
 }>("mainnet-events.json");
 
 /** STRK token, class 0x2e77ee61...98fc, recorded at block 19559000. */
@@ -39,6 +43,15 @@ const strk = parseAbi((await fixture<ClassFixture>("strk-token.json")).abi);
 const legacy = parseAbi((await fixture<ClassFixture>("legacy-erc20.json")).abi);
 /** Dojo contract at 0x023fcd09...b282, class 0x3681e482...5526, recorded at block 1500491. */
 const dojo = parseAbi((await fixture<ClassFixture>("dojo-actions.json")).abi);
+
+/** Cairo 0 class ABIs recorded at block 60000, each with its address and class hash. */
+const cairo0 = await fixture<
+	Record<"dai" | "argentAccount", { abi: unknown[] }>
+>("cairo0-classes.json");
+/** DAI 0xda114221...6eb3, class 0x1cb96b93...9b46, a Cairo 0 ERC20 that is not a proxy. */
+const dai = parseCairo0Abi(cairo0.dai.abi);
+/** Argent account implementation, class 0x33434ad8...abe2, behind the proxy 0x055e85e0...c860. */
+const argent = parseCairo0Abi(cairo0.argentAccount.abi);
 
 const ERC20 = "openzeppelin_token::erc20::erc20::ERC20Component";
 
@@ -95,6 +108,48 @@ describe("mainnet events", () => {
 				value: 0x21e19e0c9bab2400000n,
 			},
 		});
+	});
+
+	test("Cairo 0 DAI Approval and Transfer, Uint256 as u256 (block 60000, tx 0x659efd2d...39c5)", () => {
+		const fields = {
+			owner: 0x6647e4014f073df9869e288f8a958a094564275f2ab48d2e7c8554990891fd2n,
+			spender:
+				0x10884171baf1914edc28d7afb619b40a4051cfae78a094a55d230f19e944a28n,
+			value: 0x76484e20ed8b58a1n,
+		};
+		expect(decodeEvent(dai, events.daiApproval)).toEqual({
+			name: "Approval",
+			path: [],
+			fields,
+		});
+		expect(decodeEvent(dai, events.daiTransfer)).toEqual({
+			name: "Transfer",
+			path: [],
+			fields: {
+				sender: fields.owner,
+				recipient: fields.spender,
+				value: fields.value,
+			},
+		});
+	});
+
+	test("Cairo 0 Argent transaction_executed, response_len and response as one array (block 60000, tx 0x35fe1d2a...fd55)", () => {
+		expect(decodeEvent(argent, events.argentExecuted)).toEqual({
+			name: "transaction_executed",
+			path: [],
+			fields: {
+				hash: 0x35fe1d2a28cc6c9c0fd393021cb593dee903c721e7cd4f475631441bcb6fd55n,
+				response: [1n, 0x18cbbba4f82a23n, 0n],
+			},
+		});
+	});
+
+	test("a Cairo 0 event with a key beyond its selector does not decode (synthetic: block 60000 DAI Transfer plus a key)", () => {
+		const event = {
+			...events.daiTransfer,
+			keys: [...events.daiTransfer.keys, "0x1"],
+		};
+		expect(() => decodeEvent(dai, event)).toThrow("1 keys left over");
 	});
 
 	test("accepts an RPC emitted event object as is", () => {
