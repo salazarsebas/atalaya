@@ -1,0 +1,354 @@
+import {
+	afterAll,
+	afterEach,
+	beforeEach,
+	describe,
+	expect,
+	test,
+} from "bun:test";
+import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DuckDBInstance } from "@duckdb/node-api";
+import { StorageError } from "./events";
+import {
+	ethEvents,
+	ethHeader,
+	ethRegistry,
+	fixtureCache,
+	strkEvents,
+	strkHeaders,
+	strkRegistry,
+} from "./fixtures/mainnet";
+import { writeEvents } from "./parquet";
+import { decodeEvents, type EventRow } from "./rows";
+
+const STRK =
+	"0x4718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d";
+const ETH = "0x49d36570d4e46f48e99674bd3fcc84644ddd6b96f7c741b1562b82f9e004dc7";
+const STRK_RANGE = { fromBlock: 8987784, toBlock: 8987786 };
+const STRK_FILE = `date=2026-04-20/contract_address=${STRK}/8987784-8987786.parquet`;
+const ETH_FILE = `date=2022-06-13/contract_address=${ETH}/2678-2678.parquet`;
+
+/** STRK rows of blocks 8987784 to 8987786: 7 ok, 20 ambiguous_class, 4 ok. */
+const strkRows = await decodeEvents({
+	headers: strkHeaders,
+	events: strkEvents,
+	registry: strkRegistry(),
+	cache: fixtureCache(),
+});
+/** The ETH row of block 2678, unsupported_class. */
+const ethRows = await decodeEvents({
+	headers: [ethHeader],
+	events: ethEvents,
+	registry: ethRegistry,
+	cache: fixtureCache(),
+});
+
+const duckdb = await DuckDBInstance.create(":memory:");
+const connection = await duckdb.connect();
+await connection.run("SET TimeZone = 'UTC'");
+
+afterAll(() => {
+	connection.closeSync();
+	duckdb.closeSync();
+});
+
+async function query(sql: string) {
+	return (await connection.runAndReadAll(sql)).getRowObjectsJson();
+}
+
+let directory: string;
+
+beforeEach(async () => {
+	directory = await mkdtemp(join(tmpdir(), "atalaya-storage-"));
+});
+
+afterEach(async () => {
+	await rm(directory, { recursive: true, force: true });
+});
+
+const glob = () => `read_parquet('${directory}/**/*.parquet')`;
+
+async function files() {
+	const entries = await readdir(directory, { recursive: true });
+	return entries.filter((entry) => /\.(parquet|tmp)$/.test(entry)).sort();
+}
+
+async function writeFixtures() {
+	await writeEvents(directory, STRK_RANGE, strkRows);
+	await writeEvents(directory, { fromBlock: 2678, toBlock: 2678 }, ethRows);
+}
+
+/** A row as DuckDB returns it, in the column order of the dataset. */
+const expected = (row: EventRow) => ({
+	block_number: String(row.blockNumber),
+	block_hash: row.blockHash,
+	block_timestamp: new Date(row.blockTimestamp * 1000)
+		.toISOString()
+		.replace("T", " ")
+		.replace(".000Z", "+00"),
+	date: row.date,
+	transaction_hash: row.transactionHash,
+	transaction_index: row.transactionIndex,
+	event_index: row.eventIndex,
+	contract_address: row.contractAddress,
+	class_hash: row.classHash,
+	event_name: row.eventName,
+	event_path: row.eventPath,
+	keys: row.keys,
+	data: row.data,
+	decoded: row.decoded,
+	decode_status: row.decodeStatus,
+	decode_error: row.decodeError,
+});
+
+describe("writeEvents", () => {
+	test("writes one file per UTC date and contract", async () => {
+		expect(await writeEvents(directory, STRK_RANGE, strkRows)).toEqual([
+			join(directory, STRK_FILE),
+		]);
+		await writeEvents(directory, { fromBlock: 2678, toBlock: 2678 }, ethRows);
+		expect(await files()).toEqual([ETH_FILE, STRK_FILE]);
+	});
+
+	test("a plain read_parquet glob gives the schema, with addresses as VARCHAR", async () => {
+		await writeFixtures();
+		const schema = await query(`DESCRIBE SELECT * FROM ${glob()}`);
+		expect(
+			schema.map(({ column_name, column_type }) => [column_name, column_type]),
+		).toEqual([
+			["block_number", "BIGINT"],
+			["block_hash", "VARCHAR"],
+			["block_timestamp", "TIMESTAMP WITH TIME ZONE"],
+			["date", "DATE"],
+			["transaction_hash", "VARCHAR"],
+			["transaction_index", "INTEGER"],
+			["event_index", "INTEGER"],
+			["contract_address", "VARCHAR"],
+			["class_hash", "VARCHAR"],
+			["event_name", "VARCHAR"],
+			["event_path", "VARCHAR[]"],
+			["keys", "VARCHAR[]"],
+			["data", "VARCHAR[]"],
+			["decoded", "JSON"],
+			["decode_status", "VARCHAR"],
+			["decode_error", "VARCHAR"],
+		]);
+	});
+
+	test("reads back every row exactly with SQL", async () => {
+		await writeFixtures();
+		const rows = await query(
+			`SELECT * FROM ${glob()} ORDER BY block_number, transaction_index, event_index`,
+		);
+		expect(rows).toEqual([...ethRows, ...strkRows].map(expected));
+		expect(rows[1]).toEqual({
+			block_number: "8987784",
+			block_hash:
+				"0x6307714ce0cc81818828c867681f3c1f5c6d331ea3b0b9414693500b31f5883",
+			block_timestamp: "2026-04-20 16:37:56+00",
+			date: "2026-04-20",
+			transaction_hash:
+				"0x66a0fdc016e1e1cffdbdd0a92ef2dcc1b6a2ea2f78cb594e454179cef0f3330",
+			transaction_index: 0,
+			event_index: 13,
+			contract_address: STRK,
+			class_hash:
+				"0x4ad3c1dc8413453db314497945b6903e1c766495a1e60492d44da9c2a986e4b",
+			event_name: "src::strk::erc20_lockable::ERC20Lockable::Transfer",
+			event_path: ["Transfer"],
+			keys: [
+				"0x99cd8bde557814842a3121e8ddfd433a539b8c9f14bf31ebf108d12e6196e9",
+			],
+			data: [
+				"0x3948411581286e31be9b1786f2c3cf0085b906e1b55a2bf52ec4c1ff99ace10",
+				"0x1176a1bd84444c89232ec27754698e5d2e7e1a7f1539f12027f28b23ec9f3d8",
+				"0xab5fcfc1ff0b580",
+				"0x0",
+			],
+			decoded:
+				'{"from":"0x3948411581286e31be9b1786f2c3cf0085b906e1b55a2bf52ec4c1ff99ace10","to":"0x1176a1bd84444c89232ec27754698e5d2e7e1a7f1539f12027f28b23ec9f3d8","value":"0xab5fcfc1ff0b580"}',
+			decode_status: "ok",
+			decode_error: null,
+		});
+	});
+
+	test("answers questions in SQL: status per block and decoded values", async () => {
+		await writeFixtures();
+		expect(
+			await query(
+				`SELECT block_number, decode_status, count(*) AS events
+				FROM ${glob()} GROUP BY ALL ORDER BY block_number`,
+			),
+		).toEqual([
+			{ block_number: "2678", decode_status: "unsupported_class", events: "1" },
+			{ block_number: "8987784", decode_status: "ok", events: "7" },
+			{
+				block_number: "8987785",
+				decode_status: "ambiguous_class",
+				events: "20",
+			},
+			{ block_number: "8987786", decode_status: "ok", events: "4" },
+		]);
+		expect(
+			await query(
+				`SELECT (decoded->>'$.value')::UHUGEINT::VARCHAR AS value
+				FROM ${glob()} WHERE block_number = 8987786
+				ORDER BY transaction_index, event_index`,
+			),
+		).toEqual([
+			{ value: "104364326223771168" },
+			{ value: "1466649244725677376" },
+			{ value: "166171504502199542" },
+			{ value: "104364326223771168" },
+		]);
+	});
+
+	test("rows are stored in block, transaction and event order", async () => {
+		await writeEvents(directory, STRK_RANGE, [...strkRows].reverse());
+		const rows = await query(
+			`SELECT block_number, transaction_index, event_index
+			FROM read_parquet('${join(directory, STRK_FILE)}')`,
+		);
+		expect(rows).toEqual(
+			strkRows.map((row) => ({
+				block_number: String(row.blockNumber),
+				transaction_index: row.transactionIndex,
+				event_index: row.eventIndex,
+			})),
+		);
+	});
+});
+
+describe("writing a range again", () => {
+	test("replaces its files instead of duplicating rows", async () => {
+		await writeFixtures();
+		await writeFixtures();
+		expect(await files()).toEqual([ETH_FILE, STRK_FILE]);
+		expect(await query(`SELECT count(*) AS rows FROM ${glob()}`)).toEqual([
+			{ rows: "32" },
+		]);
+	});
+
+	test("refuses an overlapping range and writes nothing", async () => {
+		await writeFixtures();
+		const later = strkRows.filter((row) => row.blockNumber >= 8987785);
+		await expect(
+			writeEvents(directory, { fromBlock: 8987785, toBlock: 8987790 }, later),
+		).rejects.toThrow(
+			`blocks 8987785..8987790 overlap files of another range: ${STRK_FILE}`,
+		);
+		expect(await files()).toEqual([ETH_FILE, STRK_FILE]);
+		expect(await query(`SELECT count(*) AS rows FROM ${glob()}`)).toEqual([
+			{ rows: "32" },
+		]);
+	});
+
+	test("a range next to an existing one is not an overlap", async () => {
+		await writeEvents(
+			directory,
+			{ fromBlock: 8987784, toBlock: 8987785 },
+			strkRows.filter((row) => row.blockNumber <= 8987785),
+		);
+		await writeEvents(
+			directory,
+			{ fromBlock: 8987786, toBlock: 8987786 },
+			strkRows.filter((row) => row.blockNumber === 8987786),
+		);
+		expect(await query(`SELECT count(*) AS rows FROM ${glob()}`)).toEqual([
+			{ rows: "31" },
+		]);
+	});
+
+	test("ranges sharing one boundary block overlap, at either end", async () => {
+		const middle = strkRows.filter((row) => row.blockNumber === 8987785);
+		await writeEvents(
+			directory,
+			{ fromBlock: 8987785, toBlock: 8987785 },
+			middle,
+		);
+		const existing = `date=2026-04-20/contract_address=${STRK}/8987785-8987785.parquet`;
+		for (const range of [
+			{ fromBlock: 8987785, toBlock: 8987786 },
+			{ fromBlock: 8987784, toBlock: 8987785 },
+		]) {
+			await expect(
+				writeEvents(
+					directory,
+					range,
+					strkRows.filter(
+						(row) =>
+							row.blockNumber >= range.fromBlock &&
+							row.blockNumber <= range.toBlock,
+					),
+				),
+			).rejects.toThrow(`overlap files of another range: ${existing}`);
+			expect(await files()).toEqual([existing]);
+		}
+		expect(await query(`SELECT count(*) AS rows FROM ${glob()}`)).toEqual([
+			{ rows: "20" },
+		]);
+	});
+
+	test("replaces only the partitions the new rows touch (synthetic second contract 0x1234)", async () => {
+		const other = strkRows.map((row) => ({
+			...row,
+			contractAddress: "0x1234",
+		}));
+		await writeEvents(directory, STRK_RANGE, [...strkRows, ...other]);
+		await writeEvents(directory, STRK_RANGE, strkRows.slice(0, 1));
+		expect(
+			await query(
+				`SELECT contract_address, count(*) AS rows FROM ${glob()} GROUP BY ALL ORDER BY ALL`,
+			),
+		).toEqual([
+			{ contract_address: "0x1234", rows: "31" },
+			{ contract_address: STRK, rows: "1" },
+		]);
+	});
+});
+
+test("writes to a directory whose path contains an apostrophe", async () => {
+	const quoted = join(directory, "it's data");
+	expect(await writeEvents(quoted, STRK_RANGE, strkRows)).toEqual([
+		join(quoted, STRK_FILE),
+	]);
+	const path = `${quoted.replaceAll("'", "''")}/**/*.parquet`;
+	expect(
+		await query(`SELECT count(*) AS rows FROM read_parquet('${path}')`),
+	).toEqual([{ rows: "31" }]);
+});
+
+describe("rows that do not belong in the write", () => {
+	const [row] = strkRows;
+	if (row === undefined) throw new Error("empty fixture");
+
+	test("a row outside the range", async () => {
+		await expect(
+			writeEvents(directory, { fromBlock: 8987785, toBlock: 8987786 }, [row]),
+		).rejects.toThrow(
+			"row of block 8987784 is outside the range 8987785..8987786",
+		);
+	});
+
+	test("a row whose date is not the UTC date of its timestamp", async () => {
+		await expect(
+			writeEvents(directory, STRK_RANGE, [{ ...row, date: "2026-04-21" }]),
+		).rejects.toThrow(StorageError);
+	});
+
+	test("a contract address that is not a canonical felt", async () => {
+		await expect(
+			writeEvents(directory, STRK_RANGE, [
+				{ ...row, contractAddress: `0x0${STRK.slice(2)}` },
+			]),
+		).rejects.toThrow("is not a canonical felt");
+	});
+
+	test("an invalid range", async () => {
+		await expect(
+			writeEvents(directory, { fromBlock: 2, toBlock: 1 }, []),
+		).rejects.toThrow("invalid block range 2..1");
+	});
+});

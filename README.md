@@ -29,6 +29,7 @@ Atalaya handles those details once, in the open, so analysts and builders can sp
 | ------------------- | ----------------------------------------------------------------------------------- |
 | `packages/decoder`  | Cairo type decoding: felts, integers, strings, events, calls                        |
 | `packages/registry` | Class registry: the class of every contract at every block, and a local class cache |
+| `packages/storage`  | Decoded events written to Parquet, partitioned by date and contract                 |
 
 More packages will land as the roadmap moves forward.
 
