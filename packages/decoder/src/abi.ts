@@ -72,13 +72,23 @@ export interface Abi {
  */
 export function parseClassAbi(contractClass: unknown): Abi {
 	const cls = asObject(contractClass, "contract class");
-	if ("program" in cls && !("sierra_program" in cls)) {
+	if (isCairo0Class(cls)) {
 		throw new UnsupportedClassError("Cairo 0 classes are not supported");
 	}
 	if (!("sierra_program" in cls)) {
 		throw new DecodeError("contract class has no sierra_program");
 	}
 	return parseAbi(asString(cls.abi, "contract class abi"));
+}
+
+/** True for a Cairo 0 (deprecated) class: it carries a `program` and no `sierra_program`. */
+export function isCairo0Class(contractClass: unknown): boolean {
+	return (
+		typeof contractClass === "object" &&
+		contractClass !== null &&
+		"program" in contractClass &&
+		!("sierra_program" in contractClass)
+	);
 }
 
 /** Parses a Sierra ABI, either as the JSON string stored in the class or as the decoded array. */

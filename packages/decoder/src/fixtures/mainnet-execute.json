@@ -1,0 +1,52 @@
+{
+	"currentMulticall": {
+		"transaction_hash": "0x7f2b5e2624114d66ff5ca9046e80398a7a43a0a29cf312ade2df8de49fe56d4",
+		"block_number": 900017,
+		"type": "INVOKE",
+		"version": "0x3",
+		"sender_address": "0x5317e2b02bd2b8f90dec3a97a47f05dfe1586e21fb9284f7585ce47dfc2c531",
+		"calldata": [
+			"0x2",
+			"0x4718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d",
+			"0x219209e083275171774dab1df80982e9df2096516f06319c5c6d71ae0a8480c",
+			"0x3",
+			"0x7c2e1e733f28daa23e78be3a4f6c724c0ab06af65f6a95b5e0545215f1abc1b",
+			"0xd02ab486cedc0000",
+			"0x0",
+			"0x7c2e1e733f28daa23e78be3a4f6c724c0ab06af65f6a95b5e0545215f1abc1b",
+			"0x2f0b3c5710379609eb5495f1ecd348cb28167711b73609fe565a72734550354",
+			"0x3",
+			"0x5317e2b02bd2b8f90dec3a97a47f05dfe1586e21fb9284f7585ce47dfc2c531",
+			"0xd02ab486cedc0000",
+			"0x0"
+		]
+	},
+	"legacyMulticall": {
+		"transaction_hash": "0x35fe1d2a28cc6c9c0fd393021cb593dee903c721e7cd4f475631441bcb6fd55",
+		"block_number": 60000,
+		"type": "INVOKE",
+		"version": "0x1",
+		"sender_address": "0x55e85e07618bd85c185b3630e52f1c2e979b89b5e719943d1faba883031c860",
+		"calldata": [
+			"0x2",
+			"0x53c91253bc9682c04929ca02ed00b3e423f6710d2ee7e0d5ebb06f3ecf368a8",
+			"0x219209e083275171774dab1df80982e9df2096516f06319c5c6d71ae0a8480c",
+			"0x0",
+			"0x3",
+			"0x10884171baf1914edc28d7afb619b40a4051cfae78a094a55d230f19e944a28",
+			"0x15543c3708653cda9d418b4ccd3be11368e40636c10c44b18cfe756b6d88b29",
+			"0x3",
+			"0x6",
+			"0x9",
+			"0x10884171baf1914edc28d7afb619b40a4051cfae78a094a55d230f19e944a28",
+			"0xc0a1bb",
+			"0x0",
+			"0x1",
+			"0x53c91253bc9682c04929ca02ed00b3e423f6710d2ee7e0d5ebb06f3ecf368a8",
+			"0xc0a1bb",
+			"0x0",
+			"0x1839dc013e50c2",
+			"0x0"
+		]
+	}
+}
