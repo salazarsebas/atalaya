@@ -474,6 +474,40 @@ describe("executeLayout", () => {
 		).toBe("legacy");
 	});
 
+	test("Cairo 0: rejects a call array that is not exactly four felts", () => {
+		for (const names of [
+			["to", "selector", "data_len"],
+			["to", "selector", "data_offset", "data_len", "extra"],
+		]) {
+			const account = cairo0Class([
+				{
+					type: "struct",
+					name: "CallArray",
+					size: names.length,
+					members: names.map((name, offset) => ({
+						name,
+						type: "felt",
+						offset,
+					})),
+				},
+				{
+					type: "function",
+					name: "__execute__",
+					inputs: [
+						{ name: "call_array_len", type: "felt" },
+						{ name: "call_array", type: "CallArray*" },
+						{ name: "calldata_len", type: "felt" },
+						{ name: "calldata", type: "felt*" },
+					],
+					outputs: [],
+				},
+			]);
+			expect(() => executeLayout(account)).toThrow(
+				"Cairo 0 account __execute__ does not take (call_array: CallArray*, calldata: felt*)",
+			);
+		}
+	});
+
 	test("rejects an __execute__ with another shape", () => {
 		const shapes = [
 			[],
