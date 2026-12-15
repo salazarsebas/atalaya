@@ -25,9 +25,10 @@ Atalaya handles those details once, in the open, so analysts and builders can sp
 
 ## Repository layout
 
-| Path               | What lives there                                             |
-| ------------------ | ------------------------------------------------------------ |
-| `packages/decoder` | Cairo type decoding: felts, integers, strings, events, calls |
+| Path                | What lives there                                             |
+| ------------------- | ------------------------------------------------------------ |
+| `packages/decoder`  | Cairo type decoding: felts, integers, strings, events, calls |
+| `packages/registry` | Class registry: the class of every contract at every block   |
 
 More packages will land as the roadmap moves forward.
 
