@@ -14,6 +14,14 @@ export type { AbiType, NamedTypeResolver, PrimitiveName } from "./abi-type";
 export { parseTypeName } from "./abi-type";
 export type { DecodedEvent, RawEvent } from "./event";
 export { decodeEvent, UnknownEventError } from "./event";
+export type { DecodedCall, ExecuteLayout, RawCall } from "./execute";
+export {
+	decodeCall,
+	decodeExecute,
+	executeLayout,
+	splitExecuteCalldata,
+	UnknownFunctionError,
+} from "./execute";
 export {
 	DecodeError,
 	decodeBool,

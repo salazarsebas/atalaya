@@ -25,9 +25,9 @@ Atalaya handles those details once, in the open, so analysts and builders can sp
 
 ## Repository layout
 
-| Path               | What lives there                                      |
-| ------------------ | ----------------------------------------------------- |
-| `packages/decoder` | Cairo type decoding: felts, integers, strings, events |
+| Path               | What lives there                                             |
+| ------------------ | ------------------------------------------------------------ |
+| `packages/decoder` | Cairo type decoding: felts, integers, strings, events, calls |
 
 More packages will land as the roadmap moves forward.
 
