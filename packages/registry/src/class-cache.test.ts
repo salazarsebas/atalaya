@@ -211,14 +211,21 @@ describe("createClassCache", () => {
 		expect(requests).toHaveLength(2);
 	});
 
-	test("rejects a result that is not a class", async () => {
-		const { client } = stubRpc(() => null);
-		const cache = createClassCache({ directory, client });
-		await expect(cache.get(STRK)).rejects.toThrow(
-			`starknet_getClass returned no class for ${STRK}`,
-		);
-		expect(await readdir(directory)).toEqual([]);
-	});
+	for (const [name, result] of [
+		["null", null],
+		["an array", []],
+	] as const) {
+		test(`rejects ${name} as a class`, async () => {
+			const { client } = stubRpc(() => result);
+			const cache = createClassCache({ directory, client });
+			const promise = cache.get(STRK);
+			await expect(promise).rejects.toBeInstanceOf(RpcError);
+			await expect(promise).rejects.toThrow(
+				`starknet_getClass returned no class for ${STRK}`,
+			);
+			expect(await readdir(directory)).toEqual([]);
+		});
+	}
 
 	test("rejects an invalid hash without a request", async () => {
 		const { client, requests } = stubRpc();
