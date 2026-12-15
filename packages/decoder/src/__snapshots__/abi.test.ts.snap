@@ -1,0 +1,2403 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`STRK token class (mainnet block 19559000) matches the snapshot 1`] = `
+{
+  "enums": [
+    {
+      "name": "core::bool",
+      "variants": [
+        {
+          "name": "False",
+          "type": {
+            "kind": "unit",
+          },
+        },
+        {
+          "name": "True",
+          "type": {
+            "kind": "unit",
+          },
+        },
+      ],
+    },
+    {
+      "name": "starkware_utils::components::roles::interface::Role",
+      "variants": [
+        {
+          "name": "AppGovernor",
+          "type": {
+            "kind": "unit",
+          },
+        },
+        {
+          "name": "AppRoleAdmin",
+          "type": {
+            "kind": "unit",
+          },
+        },
+        {
+          "name": "GovernanceAdmin",
+          "type": {
+            "kind": "unit",
+          },
+        },
+        {
+          "name": "Operator",
+          "type": {
+            "kind": "unit",
+          },
+        },
+        {
+          "name": "TokenAdmin",
+          "type": {
+            "kind": "unit",
+          },
+        },
+        {
+          "name": "UpgradeAgent",
+          "type": {
+            "kind": "unit",
+          },
+        },
+        {
+          "name": "UpgradeGovernor",
+          "type": {
+            "kind": "unit",
+          },
+        },
+        {
+          "name": "SecurityAdmin",
+          "type": {
+            "kind": "unit",
+          },
+        },
+        {
+          "name": "SecurityAgent",
+          "type": {
+            "kind": "unit",
+          },
+        },
+        {
+          "name": "SecurityGovernor",
+          "type": {
+            "kind": "unit",
+          },
+        },
+      ],
+    },
+    {
+      "name": "core::option::Option::<starkware_utils::components::replaceability::interface::EICData>",
+      "variants": [
+        {
+          "name": "Some",
+          "type": {
+            "kind": "struct",
+            "name": "starkware_utils::components::replaceability::interface::EICData",
+          },
+        },
+        {
+          "name": "None",
+          "type": {
+            "kind": "unit",
+          },
+        },
+      ],
+    },
+  ],
+  "events": [
+    {
+      "kind": "struct",
+      "members": [
+        {
+          "kind": "key",
+          "name": "from",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+        {
+          "kind": "key",
+          "name": "to",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+        {
+          "kind": "data",
+          "name": "value",
+          "type": {
+            "kind": "primitive",
+            "name": "u256",
+          },
+        },
+      ],
+      "name": "openzeppelin_token::erc20::erc20::ERC20Component::Transfer",
+    },
+    {
+      "kind": "struct",
+      "members": [
+        {
+          "kind": "key",
+          "name": "owner",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+        {
+          "kind": "key",
+          "name": "spender",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+        {
+          "kind": "data",
+          "name": "value",
+          "type": {
+            "kind": "primitive",
+            "name": "u256",
+          },
+        },
+      ],
+      "name": "openzeppelin_token::erc20::erc20::ERC20Component::Approval",
+    },
+    {
+      "kind": "enum",
+      "name": "openzeppelin_token::erc20::erc20::ERC20Component::Event",
+      "variants": [
+        {
+          "event": "openzeppelin_token::erc20::erc20::ERC20Component::Transfer",
+          "kind": "nested",
+          "name": "Transfer",
+        },
+        {
+          "event": "openzeppelin_token::erc20::erc20::ERC20Component::Approval",
+          "kind": "nested",
+          "name": "Approval",
+        },
+      ],
+    },
+    {
+      "kind": "struct",
+      "members": [
+        {
+          "kind": "data",
+          "name": "role",
+          "type": {
+            "kind": "primitive",
+            "name": "felt252",
+          },
+        },
+        {
+          "kind": "data",
+          "name": "account",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+        {
+          "kind": "data",
+          "name": "sender",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+      ],
+      "name": "openzeppelin_access::accesscontrol::accesscontrol::AccessControlComponent::RoleGranted",
+    },
+    {
+      "kind": "struct",
+      "members": [
+        {
+          "kind": "data",
+          "name": "role",
+          "type": {
+            "kind": "primitive",
+            "name": "felt252",
+          },
+        },
+        {
+          "kind": "data",
+          "name": "account",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+        {
+          "kind": "data",
+          "name": "sender",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+        {
+          "kind": "data",
+          "name": "delay",
+          "type": {
+            "kind": "primitive",
+            "name": "u64",
+          },
+        },
+      ],
+      "name": "openzeppelin_access::accesscontrol::accesscontrol::AccessControlComponent::RoleGrantedWithDelay",
+    },
+    {
+      "kind": "struct",
+      "members": [
+        {
+          "kind": "data",
+          "name": "role",
+          "type": {
+            "kind": "primitive",
+            "name": "felt252",
+          },
+        },
+        {
+          "kind": "data",
+          "name": "account",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+        {
+          "kind": "data",
+          "name": "sender",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+      ],
+      "name": "openzeppelin_access::accesscontrol::accesscontrol::AccessControlComponent::RoleRevoked",
+    },
+    {
+      "kind": "struct",
+      "members": [
+        {
+          "kind": "data",
+          "name": "role",
+          "type": {
+            "kind": "primitive",
+            "name": "felt252",
+          },
+        },
+        {
+          "kind": "data",
+          "name": "previous_admin_role",
+          "type": {
+            "kind": "primitive",
+            "name": "felt252",
+          },
+        },
+        {
+          "kind": "data",
+          "name": "new_admin_role",
+          "type": {
+            "kind": "primitive",
+            "name": "felt252",
+          },
+        },
+      ],
+      "name": "openzeppelin_access::accesscontrol::accesscontrol::AccessControlComponent::RoleAdminChanged",
+    },
+    {
+      "kind": "enum",
+      "name": "openzeppelin_access::accesscontrol::accesscontrol::AccessControlComponent::Event",
+      "variants": [
+        {
+          "event": "openzeppelin_access::accesscontrol::accesscontrol::AccessControlComponent::RoleGranted",
+          "kind": "nested",
+          "name": "RoleGranted",
+        },
+        {
+          "event": "openzeppelin_access::accesscontrol::accesscontrol::AccessControlComponent::RoleGrantedWithDelay",
+          "kind": "nested",
+          "name": "RoleGrantedWithDelay",
+        },
+        {
+          "event": "openzeppelin_access::accesscontrol::accesscontrol::AccessControlComponent::RoleRevoked",
+          "kind": "nested",
+          "name": "RoleRevoked",
+        },
+        {
+          "event": "openzeppelin_access::accesscontrol::accesscontrol::AccessControlComponent::RoleAdminChanged",
+          "kind": "nested",
+          "name": "RoleAdminChanged",
+        },
+      ],
+    },
+    {
+      "kind": "enum",
+      "name": "openzeppelin_introspection::src5::SRC5Component::Event",
+      "variants": [],
+    },
+    {
+      "kind": "enum",
+      "name": "starkware_utils::components::common_roles::common_roles::CommonRolesComponent::Event",
+      "variants": [],
+    },
+    {
+      "kind": "struct",
+      "members": [
+        {
+          "kind": "data",
+          "name": "added_account",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+        {
+          "kind": "data",
+          "name": "added_by",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+      ],
+      "name": "starkware_utils::components::roles::interface::AppGovernorAdded",
+    },
+    {
+      "kind": "struct",
+      "members": [
+        {
+          "kind": "data",
+          "name": "removed_account",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+        {
+          "kind": "data",
+          "name": "removed_by",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+      ],
+      "name": "starkware_utils::components::roles::interface::AppGovernorRemoved",
+    },
+    {
+      "kind": "struct",
+      "members": [
+        {
+          "kind": "data",
+          "name": "added_account",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+        {
+          "kind": "data",
+          "name": "added_by",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+      ],
+      "name": "starkware_utils::components::roles::interface::AppRoleAdminAdded",
+    },
+    {
+      "kind": "struct",
+      "members": [
+        {
+          "kind": "data",
+          "name": "removed_account",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+        {
+          "kind": "data",
+          "name": "removed_by",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+      ],
+      "name": "starkware_utils::components::roles::interface::AppRoleAdminRemoved",
+    },
+    {
+      "kind": "struct",
+      "members": [
+        {
+          "kind": "data",
+          "name": "added_account",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+        {
+          "kind": "data",
+          "name": "added_by",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+      ],
+      "name": "starkware_utils::components::roles::interface::GovernanceAdminAdded",
+    },
+    {
+      "kind": "struct",
+      "members": [
+        {
+          "kind": "data",
+          "name": "removed_account",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+        {
+          "kind": "data",
+          "name": "removed_by",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+      ],
+      "name": "starkware_utils::components::roles::interface::GovernanceAdminRemoved",
+    },
+    {
+      "kind": "struct",
+      "members": [
+        {
+          "kind": "data",
+          "name": "added_account",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+        {
+          "kind": "data",
+          "name": "added_by",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+      ],
+      "name": "starkware_utils::components::roles::interface::OperatorAdded",
+    },
+    {
+      "kind": "struct",
+      "members": [
+        {
+          "kind": "data",
+          "name": "removed_account",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+        {
+          "kind": "data",
+          "name": "removed_by",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+      ],
+      "name": "starkware_utils::components::roles::interface::OperatorRemoved",
+    },
+    {
+      "kind": "struct",
+      "members": [
+        {
+          "kind": "data",
+          "name": "added_account",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+        {
+          "kind": "data",
+          "name": "added_by",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+      ],
+      "name": "starkware_utils::components::roles::interface::SecurityAdminAdded",
+    },
+    {
+      "kind": "struct",
+      "members": [
+        {
+          "kind": "data",
+          "name": "removed_account",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+        {
+          "kind": "data",
+          "name": "removed_by",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+      ],
+      "name": "starkware_utils::components::roles::interface::SecurityAdminRemoved",
+    },
+    {
+      "kind": "struct",
+      "members": [
+        {
+          "kind": "data",
+          "name": "added_account",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+        {
+          "kind": "data",
+          "name": "added_by",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+      ],
+      "name": "starkware_utils::components::roles::interface::SecurityAgentAdded",
+    },
+    {
+      "kind": "struct",
+      "members": [
+        {
+          "kind": "data",
+          "name": "removed_account",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+        {
+          "kind": "data",
+          "name": "removed_by",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+      ],
+      "name": "starkware_utils::components::roles::interface::SecurityAgentRemoved",
+    },
+    {
+      "kind": "struct",
+      "members": [
+        {
+          "kind": "data",
+          "name": "added_account",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+        {
+          "kind": "data",
+          "name": "added_by",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+      ],
+      "name": "starkware_utils::components::roles::interface::SecurityGovernorAdded",
+    },
+    {
+      "kind": "struct",
+      "members": [
+        {
+          "kind": "data",
+          "name": "removed_account",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+        {
+          "kind": "data",
+          "name": "removed_by",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+      ],
+      "name": "starkware_utils::components::roles::interface::SecurityGovernorRemoved",
+    },
+    {
+      "kind": "struct",
+      "members": [
+        {
+          "kind": "data",
+          "name": "added_account",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+        {
+          "kind": "data",
+          "name": "added_by",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+      ],
+      "name": "starkware_utils::components::roles::interface::TokenAdminAdded",
+    },
+    {
+      "kind": "struct",
+      "members": [
+        {
+          "kind": "data",
+          "name": "removed_account",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+        {
+          "kind": "data",
+          "name": "removed_by",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+      ],
+      "name": "starkware_utils::components::roles::interface::TokenAdminRemoved",
+    },
+    {
+      "kind": "struct",
+      "members": [
+        {
+          "kind": "data",
+          "name": "added_account",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+        {
+          "kind": "data",
+          "name": "added_by",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+      ],
+      "name": "starkware_utils::components::roles::interface::UpgradeGovernorAdded",
+    },
+    {
+      "kind": "struct",
+      "members": [
+        {
+          "kind": "data",
+          "name": "removed_account",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+        {
+          "kind": "data",
+          "name": "removed_by",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+      ],
+      "name": "starkware_utils::components::roles::interface::UpgradeGovernorRemoved",
+    },
+    {
+      "kind": "struct",
+      "members": [
+        {
+          "kind": "data",
+          "name": "added_account",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+        {
+          "kind": "data",
+          "name": "added_by",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+      ],
+      "name": "starkware_utils::components::roles::interface::UpgradeAgentAdded",
+    },
+    {
+      "kind": "struct",
+      "members": [
+        {
+          "kind": "data",
+          "name": "removed_account",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+        {
+          "kind": "data",
+          "name": "removed_by",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+      ],
+      "name": "starkware_utils::components::roles::interface::UpgradeAgentRemoved",
+    },
+    {
+      "kind": "enum",
+      "name": "starkware_utils::components::roles::roles::RolesComponent::Event",
+      "variants": [
+        {
+          "event": "starkware_utils::components::roles::interface::AppGovernorAdded",
+          "kind": "nested",
+          "name": "AppGovernorAdded",
+        },
+        {
+          "event": "starkware_utils::components::roles::interface::AppGovernorRemoved",
+          "kind": "nested",
+          "name": "AppGovernorRemoved",
+        },
+        {
+          "event": "starkware_utils::components::roles::interface::AppRoleAdminAdded",
+          "kind": "nested",
+          "name": "AppRoleAdminAdded",
+        },
+        {
+          "event": "starkware_utils::components::roles::interface::AppRoleAdminRemoved",
+          "kind": "nested",
+          "name": "AppRoleAdminRemoved",
+        },
+        {
+          "event": "starkware_utils::components::roles::interface::GovernanceAdminAdded",
+          "kind": "nested",
+          "name": "GovernanceAdminAdded",
+        },
+        {
+          "event": "starkware_utils::components::roles::interface::GovernanceAdminRemoved",
+          "kind": "nested",
+          "name": "GovernanceAdminRemoved",
+        },
+        {
+          "event": "starkware_utils::components::roles::interface::OperatorAdded",
+          "kind": "nested",
+          "name": "OperatorAdded",
+        },
+        {
+          "event": "starkware_utils::components::roles::interface::OperatorRemoved",
+          "kind": "nested",
+          "name": "OperatorRemoved",
+        },
+        {
+          "event": "starkware_utils::components::roles::interface::SecurityAdminAdded",
+          "kind": "nested",
+          "name": "SecurityAdminAdded",
+        },
+        {
+          "event": "starkware_utils::components::roles::interface::SecurityAdminRemoved",
+          "kind": "nested",
+          "name": "SecurityAdminRemoved",
+        },
+        {
+          "event": "starkware_utils::components::roles::interface::SecurityAgentAdded",
+          "kind": "nested",
+          "name": "SecurityAgentAdded",
+        },
+        {
+          "event": "starkware_utils::components::roles::interface::SecurityAgentRemoved",
+          "kind": "nested",
+          "name": "SecurityAgentRemoved",
+        },
+        {
+          "event": "starkware_utils::components::roles::interface::SecurityGovernorAdded",
+          "kind": "nested",
+          "name": "SecurityGovernorAdded",
+        },
+        {
+          "event": "starkware_utils::components::roles::interface::SecurityGovernorRemoved",
+          "kind": "nested",
+          "name": "SecurityGovernorRemoved",
+        },
+        {
+          "event": "starkware_utils::components::roles::interface::TokenAdminAdded",
+          "kind": "nested",
+          "name": "TokenAdminAdded",
+        },
+        {
+          "event": "starkware_utils::components::roles::interface::TokenAdminRemoved",
+          "kind": "nested",
+          "name": "TokenAdminRemoved",
+        },
+        {
+          "event": "starkware_utils::components::roles::interface::UpgradeGovernorAdded",
+          "kind": "nested",
+          "name": "UpgradeGovernorAdded",
+        },
+        {
+          "event": "starkware_utils::components::roles::interface::UpgradeGovernorRemoved",
+          "kind": "nested",
+          "name": "UpgradeGovernorRemoved",
+        },
+        {
+          "event": "starkware_utils::components::roles::interface::UpgradeAgentAdded",
+          "kind": "nested",
+          "name": "UpgradeAgentAdded",
+        },
+        {
+          "event": "starkware_utils::components::roles::interface::UpgradeAgentRemoved",
+          "kind": "nested",
+          "name": "UpgradeAgentRemoved",
+        },
+      ],
+    },
+    {
+      "kind": "struct",
+      "members": [
+        {
+          "kind": "data",
+          "name": "implementation_data",
+          "type": {
+            "kind": "struct",
+            "name": "starkware_utils::components::replaceability::interface::ImplementationData",
+          },
+        },
+      ],
+      "name": "starkware_utils::components::replaceability::interface::ImplementationAdded",
+    },
+    {
+      "kind": "struct",
+      "members": [
+        {
+          "kind": "data",
+          "name": "implementation_data",
+          "type": {
+            "kind": "struct",
+            "name": "starkware_utils::components::replaceability::interface::ImplementationData",
+          },
+        },
+      ],
+      "name": "starkware_utils::components::replaceability::interface::ImplementationRemoved",
+    },
+    {
+      "kind": "struct",
+      "members": [
+        {
+          "kind": "data",
+          "name": "implementation_data",
+          "type": {
+            "kind": "struct",
+            "name": "starkware_utils::components::replaceability::interface::ImplementationData",
+          },
+        },
+      ],
+      "name": "starkware_utils::components::replaceability::interface::ImplementationReplaced",
+    },
+    {
+      "kind": "struct",
+      "members": [
+        {
+          "kind": "data",
+          "name": "impl_hash",
+          "type": {
+            "kind": "primitive",
+            "name": "class_hash",
+          },
+        },
+      ],
+      "name": "starkware_utils::components::replaceability::interface::ImplementationFinalized",
+    },
+    {
+      "kind": "enum",
+      "name": "starkware_utils::components::replaceability::replaceability::ReplaceabilityComponent::Event",
+      "variants": [
+        {
+          "event": "starkware_utils::components::replaceability::interface::ImplementationAdded",
+          "kind": "nested",
+          "name": "ImplementationAdded",
+        },
+        {
+          "event": "starkware_utils::components::replaceability::interface::ImplementationRemoved",
+          "kind": "nested",
+          "name": "ImplementationRemoved",
+        },
+        {
+          "event": "starkware_utils::components::replaceability::interface::ImplementationReplaced",
+          "kind": "nested",
+          "name": "ImplementationReplaced",
+        },
+        {
+          "event": "starkware_utils::components::replaceability::interface::ImplementationFinalized",
+          "kind": "nested",
+          "name": "ImplementationFinalized",
+        },
+      ],
+    },
+    {
+      "kind": "enum",
+      "name": "strk::erc20_lockable::ERC20Lockable::Event",
+      "variants": [
+        {
+          "event": "openzeppelin_token::erc20::erc20::ERC20Component::Event",
+          "kind": "flat",
+          "name": "ERC20Event",
+        },
+        {
+          "event": "openzeppelin_access::accesscontrol::accesscontrol::AccessControlComponent::Event",
+          "kind": "flat",
+          "name": "AccessControlEvent",
+        },
+        {
+          "event": "openzeppelin_introspection::src5::SRC5Component::Event",
+          "kind": "flat",
+          "name": "SRC5Event",
+        },
+        {
+          "event": "starkware_utils::components::common_roles::common_roles::CommonRolesComponent::Event",
+          "kind": "flat",
+          "name": "CommonRolesEvent",
+        },
+        {
+          "event": "starkware_utils::components::roles::roles::RolesComponent::Event",
+          "kind": "flat",
+          "name": "RolesEvent",
+        },
+        {
+          "event": "starkware_utils::components::replaceability::replaceability::ReplaceabilityComponent::Event",
+          "kind": "flat",
+          "name": "ReplaceabilityEvent",
+        },
+      ],
+    },
+  ],
+  "functions": [
+    {
+      "inputs": [],
+      "interface": "openzeppelin_interfaces::token::erc20::IERC20Metadata",
+      "kind": "function",
+      "name": "name",
+      "outputs": [
+        {
+          "kind": "primitive",
+          "name": "byte_array",
+        },
+      ],
+      "stateMutability": "view",
+    },
+    {
+      "inputs": [],
+      "interface": "openzeppelin_interfaces::token::erc20::IERC20Metadata",
+      "kind": "function",
+      "name": "symbol",
+      "outputs": [
+        {
+          "kind": "primitive",
+          "name": "byte_array",
+        },
+      ],
+      "stateMutability": "view",
+    },
+    {
+      "inputs": [],
+      "interface": "openzeppelin_interfaces::token::erc20::IERC20Metadata",
+      "kind": "function",
+      "name": "decimals",
+      "outputs": [
+        {
+          "kind": "primitive",
+          "name": "u8",
+        },
+      ],
+      "stateMutability": "view",
+    },
+    {
+      "inputs": [
+        {
+          "name": "locking_contract",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+      ],
+      "interface": "strk::interfaces::ILockingContract",
+      "kind": "function",
+      "name": "set_locking_contract",
+      "outputs": [],
+      "stateMutability": "external",
+    },
+    {
+      "inputs": [],
+      "interface": "strk::interfaces::ILockingContract",
+      "kind": "function",
+      "name": "get_locking_contract",
+      "outputs": [
+        {
+          "kind": "primitive",
+          "name": "contract_address",
+        },
+      ],
+      "stateMutability": "view",
+    },
+    {
+      "inputs": [
+        {
+          "name": "delegatee",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+        {
+          "name": "amount",
+          "type": {
+            "kind": "primitive",
+            "name": "u256",
+          },
+        },
+      ],
+      "interface": "strk::interfaces::ILockAndDelegate",
+      "kind": "function",
+      "name": "lock_and_delegate",
+      "outputs": [],
+      "stateMutability": "external",
+    },
+    {
+      "inputs": [
+        {
+          "name": "account",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+        {
+          "name": "delegatee",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+        {
+          "name": "amount",
+          "type": {
+            "kind": "primitive",
+            "name": "u256",
+          },
+        },
+        {
+          "name": "nonce",
+          "type": {
+            "kind": "primitive",
+            "name": "felt252",
+          },
+        },
+        {
+          "name": "expiry",
+          "type": {
+            "kind": "primitive",
+            "name": "u64",
+          },
+        },
+        {
+          "name": "signature",
+          "type": {
+            "element": {
+              "kind": "primitive",
+              "name": "felt252",
+            },
+            "kind": "array",
+          },
+        },
+      ],
+      "interface": "strk::interfaces::ILockAndDelegate",
+      "kind": "function",
+      "name": "lock_and_delegate_by_sig",
+      "outputs": [],
+      "stateMutability": "external",
+    },
+    {
+      "inputs": [
+        {
+          "name": "account",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+        {
+          "name": "amount",
+          "type": {
+            "kind": "primitive",
+            "name": "u256",
+          },
+        },
+      ],
+      "interface": "starkware_utils::interfaces::mintable_token::IMintableToken",
+      "kind": "function",
+      "name": "permissioned_mint",
+      "outputs": [],
+      "stateMutability": "external",
+    },
+    {
+      "inputs": [
+        {
+          "name": "account",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+        {
+          "name": "amount",
+          "type": {
+            "kind": "primitive",
+            "name": "u256",
+          },
+        },
+      ],
+      "interface": "starkware_utils::interfaces::mintable_token::IMintableToken",
+      "kind": "function",
+      "name": "permissioned_burn",
+      "outputs": [],
+      "stateMutability": "external",
+    },
+    {
+      "inputs": [
+        {
+          "name": "account",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+      ],
+      "interface": "starkware_utils::interfaces::mintable_token::IMintableToken",
+      "kind": "function",
+      "name": "is_permitted_minter",
+      "outputs": [
+        {
+          "kind": "primitive",
+          "name": "bool",
+        },
+      ],
+      "stateMutability": "view",
+    },
+    {
+      "inputs": [
+        {
+          "name": "account",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+        {
+          "name": "amount",
+          "type": {
+            "kind": "primitive",
+            "name": "u256",
+          },
+        },
+      ],
+      "interface": "starkware_utils::interfaces::mintable_token::IMintableTokenCamelOnly",
+      "kind": "function",
+      "name": "permissionedMint",
+      "outputs": [],
+      "stateMutability": "external",
+    },
+    {
+      "inputs": [
+        {
+          "name": "account",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+        {
+          "name": "amount",
+          "type": {
+            "kind": "primitive",
+            "name": "u256",
+          },
+        },
+      ],
+      "interface": "starkware_utils::interfaces::mintable_token::IMintableTokenCamelOnly",
+      "kind": "function",
+      "name": "permissionedBurn",
+      "outputs": [],
+      "stateMutability": "external",
+    },
+    {
+      "inputs": [
+        {
+          "name": "account",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+      ],
+      "interface": "starkware_utils::interfaces::mintable_token::IMintableTokenCamelOnly",
+      "kind": "function",
+      "name": "isPermittedMinter",
+      "outputs": [
+        {
+          "kind": "primitive",
+          "name": "bool",
+        },
+      ],
+      "stateMutability": "view",
+    },
+    {
+      "inputs": [],
+      "interface": "openzeppelin_interfaces::token::erc20::IERC20",
+      "kind": "function",
+      "name": "total_supply",
+      "outputs": [
+        {
+          "kind": "primitive",
+          "name": "u256",
+        },
+      ],
+      "stateMutability": "view",
+    },
+    {
+      "inputs": [
+        {
+          "name": "account",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+      ],
+      "interface": "openzeppelin_interfaces::token::erc20::IERC20",
+      "kind": "function",
+      "name": "balance_of",
+      "outputs": [
+        {
+          "kind": "primitive",
+          "name": "u256",
+        },
+      ],
+      "stateMutability": "view",
+    },
+    {
+      "inputs": [
+        {
+          "name": "owner",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+        {
+          "name": "spender",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+      ],
+      "interface": "openzeppelin_interfaces::token::erc20::IERC20",
+      "kind": "function",
+      "name": "allowance",
+      "outputs": [
+        {
+          "kind": "primitive",
+          "name": "u256",
+        },
+      ],
+      "stateMutability": "view",
+    },
+    {
+      "inputs": [
+        {
+          "name": "recipient",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+        {
+          "name": "amount",
+          "type": {
+            "kind": "primitive",
+            "name": "u256",
+          },
+        },
+      ],
+      "interface": "openzeppelin_interfaces::token::erc20::IERC20",
+      "kind": "function",
+      "name": "transfer",
+      "outputs": [
+        {
+          "kind": "primitive",
+          "name": "bool",
+        },
+      ],
+      "stateMutability": "external",
+    },
+    {
+      "inputs": [
+        {
+          "name": "sender",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+        {
+          "name": "recipient",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+        {
+          "name": "amount",
+          "type": {
+            "kind": "primitive",
+            "name": "u256",
+          },
+        },
+      ],
+      "interface": "openzeppelin_interfaces::token::erc20::IERC20",
+      "kind": "function",
+      "name": "transfer_from",
+      "outputs": [
+        {
+          "kind": "primitive",
+          "name": "bool",
+        },
+      ],
+      "stateMutability": "external",
+    },
+    {
+      "inputs": [
+        {
+          "name": "spender",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+        {
+          "name": "amount",
+          "type": {
+            "kind": "primitive",
+            "name": "u256",
+          },
+        },
+      ],
+      "interface": "openzeppelin_interfaces::token::erc20::IERC20",
+      "kind": "function",
+      "name": "approve",
+      "outputs": [
+        {
+          "kind": "primitive",
+          "name": "bool",
+        },
+      ],
+      "stateMutability": "external",
+    },
+    {
+      "inputs": [],
+      "interface": "openzeppelin_interfaces::token::erc20::IERC20CamelOnly",
+      "kind": "function",
+      "name": "totalSupply",
+      "outputs": [
+        {
+          "kind": "primitive",
+          "name": "u256",
+        },
+      ],
+      "stateMutability": "view",
+    },
+    {
+      "inputs": [
+        {
+          "name": "account",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+      ],
+      "interface": "openzeppelin_interfaces::token::erc20::IERC20CamelOnly",
+      "kind": "function",
+      "name": "balanceOf",
+      "outputs": [
+        {
+          "kind": "primitive",
+          "name": "u256",
+        },
+      ],
+      "stateMutability": "view",
+    },
+    {
+      "inputs": [
+        {
+          "name": "sender",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+        {
+          "name": "recipient",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+        {
+          "name": "amount",
+          "type": {
+            "kind": "primitive",
+            "name": "u256",
+          },
+        },
+      ],
+      "interface": "openzeppelin_interfaces::token::erc20::IERC20CamelOnly",
+      "kind": "function",
+      "name": "transferFrom",
+      "outputs": [
+        {
+          "kind": "primitive",
+          "name": "bool",
+        },
+      ],
+      "stateMutability": "external",
+    },
+    {
+      "inputs": [
+        {
+          "name": "account",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+      ],
+      "interface": "starkware_utils::components::roles::interface::IGovernanceRoles",
+      "kind": "function",
+      "name": "is_governance_admin",
+      "outputs": [
+        {
+          "kind": "primitive",
+          "name": "bool",
+        },
+      ],
+      "stateMutability": "view",
+    },
+    {
+      "inputs": [
+        {
+          "name": "account",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+      ],
+      "interface": "starkware_utils::components::roles::interface::IGovernanceRoles",
+      "kind": "function",
+      "name": "register_governance_admin",
+      "outputs": [],
+      "stateMutability": "external",
+    },
+    {
+      "inputs": [
+        {
+          "name": "account",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+      ],
+      "interface": "starkware_utils::components::roles::interface::IGovernanceRoles",
+      "kind": "function",
+      "name": "remove_governance_admin",
+      "outputs": [],
+      "stateMutability": "external",
+    },
+    {
+      "inputs": [
+        {
+          "name": "account",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+      ],
+      "interface": "starkware_utils::components::roles::interface::IGovernanceRoles",
+      "kind": "function",
+      "name": "is_app_role_admin",
+      "outputs": [
+        {
+          "kind": "primitive",
+          "name": "bool",
+        },
+      ],
+      "stateMutability": "view",
+    },
+    {
+      "inputs": [
+        {
+          "name": "account",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+      ],
+      "interface": "starkware_utils::components::roles::interface::IGovernanceRoles",
+      "kind": "function",
+      "name": "register_app_role_admin",
+      "outputs": [],
+      "stateMutability": "external",
+    },
+    {
+      "inputs": [
+        {
+          "name": "account",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+      ],
+      "interface": "starkware_utils::components::roles::interface::IGovernanceRoles",
+      "kind": "function",
+      "name": "remove_app_role_admin",
+      "outputs": [],
+      "stateMutability": "external",
+    },
+    {
+      "inputs": [
+        {
+          "name": "account",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+      ],
+      "interface": "starkware_utils::components::roles::interface::IGovernanceRoles",
+      "kind": "function",
+      "name": "is_upgrade_governor",
+      "outputs": [
+        {
+          "kind": "primitive",
+          "name": "bool",
+        },
+      ],
+      "stateMutability": "view",
+    },
+    {
+      "inputs": [
+        {
+          "name": "account",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+      ],
+      "interface": "starkware_utils::components::roles::interface::IGovernanceRoles",
+      "kind": "function",
+      "name": "register_upgrade_governor",
+      "outputs": [],
+      "stateMutability": "external",
+    },
+    {
+      "inputs": [
+        {
+          "name": "account",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+      ],
+      "interface": "starkware_utils::components::roles::interface::IGovernanceRoles",
+      "kind": "function",
+      "name": "remove_upgrade_governor",
+      "outputs": [],
+      "stateMutability": "external",
+    },
+    {
+      "inputs": [
+        {
+          "name": "account",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+      ],
+      "interface": "starkware_utils::components::roles::interface::IGovernanceRoles",
+      "kind": "function",
+      "name": "is_upgrade_agent",
+      "outputs": [
+        {
+          "kind": "primitive",
+          "name": "bool",
+        },
+      ],
+      "stateMutability": "view",
+    },
+    {
+      "inputs": [
+        {
+          "name": "account",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+      ],
+      "interface": "starkware_utils::components::roles::interface::IGovernanceRoles",
+      "kind": "function",
+      "name": "register_upgrade_agent",
+      "outputs": [],
+      "stateMutability": "external",
+    },
+    {
+      "inputs": [
+        {
+          "name": "account",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+      ],
+      "interface": "starkware_utils::components::roles::interface::IGovernanceRoles",
+      "kind": "function",
+      "name": "remove_upgrade_agent",
+      "outputs": [],
+      "stateMutability": "external",
+    },
+    {
+      "inputs": [
+        {
+          "name": "role",
+          "type": {
+            "kind": "enum",
+            "name": "starkware_utils::components::roles::interface::Role",
+          },
+        },
+        {
+          "name": "account",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+      ],
+      "interface": "starkware_utils::components::roles::interface::ICommonRoles",
+      "kind": "function",
+      "name": "grant_role",
+      "outputs": [],
+      "stateMutability": "external",
+    },
+    {
+      "inputs": [
+        {
+          "name": "role",
+          "type": {
+            "kind": "enum",
+            "name": "starkware_utils::components::roles::interface::Role",
+          },
+        },
+        {
+          "name": "account",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+      ],
+      "interface": "starkware_utils::components::roles::interface::ICommonRoles",
+      "kind": "function",
+      "name": "revoke_role",
+      "outputs": [],
+      "stateMutability": "external",
+    },
+    {
+      "inputs": [
+        {
+          "name": "role",
+          "type": {
+            "kind": "enum",
+            "name": "starkware_utils::components::roles::interface::Role",
+          },
+        },
+        {
+          "name": "account",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+      ],
+      "interface": "starkware_utils::components::roles::interface::ICommonRoles",
+      "kind": "function",
+      "name": "has_role",
+      "outputs": [
+        {
+          "kind": "primitive",
+          "name": "bool",
+        },
+      ],
+      "stateMutability": "view",
+    },
+    {
+      "inputs": [
+        {
+          "name": "role",
+          "type": {
+            "kind": "enum",
+            "name": "starkware_utils::components::roles::interface::Role",
+          },
+        },
+      ],
+      "interface": "starkware_utils::components::roles::interface::ICommonRoles",
+      "kind": "function",
+      "name": "renounce",
+      "outputs": [],
+      "stateMutability": "external",
+    },
+    {
+      "inputs": [],
+      "interface": "starkware_utils::components::roles::interface::ICommonRoles",
+      "kind": "function",
+      "name": "reclaim_legacy_roles",
+      "outputs": [],
+      "stateMutability": "external",
+    },
+    {
+      "inputs": [
+        {
+          "name": "accounts",
+          "type": {
+            "element": {
+              "kind": "primitive",
+              "name": "contract_address",
+            },
+            "kind": "array",
+          },
+        },
+      ],
+      "interface": "starkware_utils::components::roles::interface::ICommonRoles",
+      "kind": "function",
+      "name": "reclaim_legacy_roles_for_accounts",
+      "outputs": [],
+      "stateMutability": "external",
+    },
+    {
+      "inputs": [],
+      "interface": "starkware_utils::components::roles::interface::ICommonRoles",
+      "kind": "function",
+      "name": "disable_legacy_role_reclaim",
+      "outputs": [],
+      "stateMutability": "external",
+    },
+    {
+      "inputs": [],
+      "interface": "starkware_utils::components::replaceability::interface::IReplaceable",
+      "kind": "function",
+      "name": "get_upgrade_delay",
+      "outputs": [
+        {
+          "kind": "primitive",
+          "name": "u64",
+        },
+      ],
+      "stateMutability": "view",
+    },
+    {
+      "inputs": [
+        {
+          "name": "implementation_data",
+          "type": {
+            "kind": "struct",
+            "name": "starkware_utils::components::replaceability::interface::ImplementationData",
+          },
+        },
+      ],
+      "interface": "starkware_utils::components::replaceability::interface::IReplaceable",
+      "kind": "function",
+      "name": "get_impl_activation_time",
+      "outputs": [
+        {
+          "kind": "primitive",
+          "name": "u64",
+        },
+      ],
+      "stateMutability": "view",
+    },
+    {
+      "inputs": [
+        {
+          "name": "implementation_data",
+          "type": {
+            "kind": "struct",
+            "name": "starkware_utils::components::replaceability::interface::ImplementationData",
+          },
+        },
+      ],
+      "interface": "starkware_utils::components::replaceability::interface::IReplaceable",
+      "kind": "function",
+      "name": "add_new_implementation",
+      "outputs": [],
+      "stateMutability": "external",
+    },
+    {
+      "inputs": [
+        {
+          "name": "implementation_data",
+          "type": {
+            "kind": "struct",
+            "name": "starkware_utils::components::replaceability::interface::ImplementationData",
+          },
+        },
+      ],
+      "interface": "starkware_utils::components::replaceability::interface::IReplaceable",
+      "kind": "function",
+      "name": "remove_implementation",
+      "outputs": [],
+      "stateMutability": "external",
+    },
+    {
+      "inputs": [
+        {
+          "name": "implementation_data",
+          "type": {
+            "kind": "struct",
+            "name": "starkware_utils::components::replaceability::interface::ImplementationData",
+          },
+        },
+      ],
+      "interface": "starkware_utils::components::replaceability::interface::IReplaceable",
+      "kind": "function",
+      "name": "replace_to",
+      "outputs": [],
+      "stateMutability": "external",
+    },
+    {
+      "inputs": [
+        {
+          "name": "name",
+          "type": {
+            "kind": "primitive",
+            "name": "byte_array",
+          },
+        },
+        {
+          "name": "symbol",
+          "type": {
+            "kind": "primitive",
+            "name": "byte_array",
+          },
+        },
+        {
+          "name": "decimals",
+          "type": {
+            "kind": "primitive",
+            "name": "u8",
+          },
+        },
+        {
+          "name": "initial_supply",
+          "type": {
+            "kind": "primitive",
+            "name": "u256",
+          },
+        },
+        {
+          "name": "recipient",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+        {
+          "name": "permitted_minter",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+        {
+          "name": "provisional_governance_admin",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+        {
+          "name": "upgrade_delay",
+          "type": {
+            "kind": "primitive",
+            "name": "u64",
+          },
+        },
+      ],
+      "interface": null,
+      "kind": "constructor",
+      "name": "constructor",
+    },
+    {
+      "inputs": [
+        {
+          "name": "from_address",
+          "type": {
+            "kind": "primitive",
+            "name": "felt252",
+          },
+        },
+        {
+          "name": "spender",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+      ],
+      "interface": null,
+      "kind": "l1_handler",
+      "name": "approve_l1_address",
+      "outputs": [],
+      "stateMutability": "external",
+    },
+    {
+      "inputs": [
+        {
+          "name": "spender",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+        {
+          "name": "added_value",
+          "type": {
+            "kind": "primitive",
+            "name": "u256",
+          },
+        },
+      ],
+      "interface": null,
+      "kind": "function",
+      "name": "increase_allowance",
+      "outputs": [
+        {
+          "kind": "primitive",
+          "name": "bool",
+        },
+      ],
+      "stateMutability": "external",
+    },
+    {
+      "inputs": [
+        {
+          "name": "spender",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+        {
+          "name": "subtracted_value",
+          "type": {
+            "kind": "primitive",
+            "name": "u256",
+          },
+        },
+      ],
+      "interface": null,
+      "kind": "function",
+      "name": "decrease_allowance",
+      "outputs": [
+        {
+          "kind": "primitive",
+          "name": "bool",
+        },
+      ],
+      "stateMutability": "external",
+    },
+    {
+      "inputs": [
+        {
+          "name": "spender",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+        {
+          "name": "addedValue",
+          "type": {
+            "kind": "primitive",
+            "name": "u256",
+          },
+        },
+      ],
+      "interface": null,
+      "kind": "function",
+      "name": "increaseAllowance",
+      "outputs": [
+        {
+          "kind": "primitive",
+          "name": "bool",
+        },
+      ],
+      "stateMutability": "external",
+    },
+    {
+      "inputs": [
+        {
+          "name": "spender",
+          "type": {
+            "kind": "primitive",
+            "name": "contract_address",
+          },
+        },
+        {
+          "name": "subtractedValue",
+          "type": {
+            "kind": "primitive",
+            "name": "u256",
+          },
+        },
+      ],
+      "interface": null,
+      "kind": "function",
+      "name": "decreaseAllowance",
+      "outputs": [
+        {
+          "kind": "primitive",
+          "name": "bool",
+        },
+      ],
+      "stateMutability": "external",
+    },
+  ],
+  "impls": [
+    {
+      "interfaceName": "openzeppelin_interfaces::token::erc20::IERC20Metadata",
+      "name": "ERC20MetadataImpl",
+    },
+    {
+      "interfaceName": "strk::interfaces::ILockingContract",
+      "name": "LockingContractImpl",
+    },
+    {
+      "interfaceName": "strk::interfaces::ILockAndDelegate",
+      "name": "LockAndDelegateImpl",
+    },
+    {
+      "interfaceName": "starkware_utils::interfaces::mintable_token::IMintableToken",
+      "name": "MintableTokenImpl",
+    },
+    {
+      "interfaceName": "starkware_utils::interfaces::mintable_token::IMintableTokenCamelOnly",
+      "name": "MintableTokenCamelImpl",
+    },
+    {
+      "interfaceName": "openzeppelin_interfaces::token::erc20::IERC20",
+      "name": "ERC20Impl",
+    },
+    {
+      "interfaceName": "openzeppelin_interfaces::token::erc20::IERC20CamelOnly",
+      "name": "ERC20CamelOnlyImpl",
+    },
+    {
+      "interfaceName": "starkware_utils::components::roles::interface::IGovernanceRoles",
+      "name": "GovernanceRolesImpl",
+    },
+    {
+      "interfaceName": "starkware_utils::components::roles::interface::ICommonRoles",
+      "name": "CommonRolesImpl",
+    },
+    {
+      "interfaceName": "starkware_utils::components::replaceability::interface::IReplaceable",
+      "name": "ReplaceabilityImpl",
+    },
+  ],
+  "interfaces": [
+    {
+      "functions": [
+        "name",
+        "symbol",
+        "decimals",
+      ],
+      "name": "openzeppelin_interfaces::token::erc20::IERC20Metadata",
+    },
+    {
+      "functions": [
+        "set_locking_contract",
+        "get_locking_contract",
+      ],
+      "name": "strk::interfaces::ILockingContract",
+    },
+    {
+      "functions": [
+        "lock_and_delegate",
+        "lock_and_delegate_by_sig",
+      ],
+      "name": "strk::interfaces::ILockAndDelegate",
+    },
+    {
+      "functions": [
+        "permissioned_mint",
+        "permissioned_burn",
+        "is_permitted_minter",
+      ],
+      "name": "starkware_utils::interfaces::mintable_token::IMintableToken",
+    },
+    {
+      "functions": [
+        "permissionedMint",
+        "permissionedBurn",
+        "isPermittedMinter",
+      ],
+      "name": "starkware_utils::interfaces::mintable_token::IMintableTokenCamelOnly",
+    },
+    {
+      "functions": [
+        "total_supply",
+        "balance_of",
+        "allowance",
+        "transfer",
+        "transfer_from",
+        "approve",
+      ],
+      "name": "openzeppelin_interfaces::token::erc20::IERC20",
+    },
+    {
+      "functions": [
+        "totalSupply",
+        "balanceOf",
+        "transferFrom",
+      ],
+      "name": "openzeppelin_interfaces::token::erc20::IERC20CamelOnly",
+    },
+    {
+      "functions": [
+        "is_governance_admin",
+        "register_governance_admin",
+        "remove_governance_admin",
+        "is_app_role_admin",
+        "register_app_role_admin",
+        "remove_app_role_admin",
+        "is_upgrade_governor",
+        "register_upgrade_governor",
+        "remove_upgrade_governor",
+        "is_upgrade_agent",
+        "register_upgrade_agent",
+        "remove_upgrade_agent",
+      ],
+      "name": "starkware_utils::components::roles::interface::IGovernanceRoles",
+    },
+    {
+      "functions": [
+        "grant_role",
+        "revoke_role",
+        "has_role",
+        "renounce",
+        "reclaim_legacy_roles",
+        "reclaim_legacy_roles_for_accounts",
+        "disable_legacy_role_reclaim",
+      ],
+      "name": "starkware_utils::components::roles::interface::ICommonRoles",
+    },
+    {
+      "functions": [
+        "get_upgrade_delay",
+        "get_impl_activation_time",
+        "add_new_implementation",
+        "remove_implementation",
+        "replace_to",
+      ],
+      "name": "starkware_utils::components::replaceability::interface::IReplaceable",
+    },
+  ],
+  "structs": [
+    {
+      "members": [
+        {
+          "name": "data",
+          "type": {
+            "element": {
+              "kind": "primitive",
+              "name": "bytes31",
+            },
+            "kind": "array",
+          },
+        },
+        {
+          "name": "pending_word",
+          "type": {
+            "kind": "primitive",
+            "name": "felt252",
+          },
+        },
+        {
+          "name": "pending_word_len",
+          "type": {
+            "kind": "bounded_int",
+            "max": 30n,
+            "min": 0n,
+          },
+        },
+      ],
+      "name": "core::byte_array::ByteArray",
+    },
+    {
+      "members": [
+        {
+          "name": "low",
+          "type": {
+            "kind": "primitive",
+            "name": "u128",
+          },
+        },
+        {
+          "name": "high",
+          "type": {
+            "kind": "primitive",
+            "name": "u128",
+          },
+        },
+      ],
+      "name": "core::integer::u256",
+    },
+    {
+      "members": [
+        {
+          "name": "snapshot",
+          "type": {
+            "element": {
+              "kind": "primitive",
+              "name": "contract_address",
+            },
+            "kind": "array",
+          },
+        },
+      ],
+      "name": "core::array::Span::<core::starknet::contract_address::ContractAddress>",
+    },
+    {
+      "members": [
+        {
+          "name": "snapshot",
+          "type": {
+            "element": {
+              "kind": "primitive",
+              "name": "felt252",
+            },
+            "kind": "array",
+          },
+        },
+      ],
+      "name": "core::array::Span::<core::felt252>",
+    },
+    {
+      "members": [
+        {
+          "name": "eic_hash",
+          "type": {
+            "kind": "primitive",
+            "name": "class_hash",
+          },
+        },
+        {
+          "name": "eic_init_data",
+          "type": {
+            "element": {
+              "kind": "primitive",
+              "name": "felt252",
+            },
+            "kind": "array",
+          },
+        },
+      ],
+      "name": "starkware_utils::components::replaceability::interface::EICData",
+    },
+    {
+      "members": [
+        {
+          "name": "impl_hash",
+          "type": {
+            "kind": "primitive",
+            "name": "class_hash",
+          },
+        },
+        {
+          "name": "eic_data",
+          "type": {
+            "kind": "enum",
+            "name": "core::option::Option::<starkware_utils::components::replaceability::interface::EICData>",
+          },
+        },
+        {
+          "name": "final",
+          "type": {
+            "kind": "primitive",
+            "name": "bool",
+          },
+        },
+      ],
+      "name": "starkware_utils::components::replaceability::interface::ImplementationData",
+    },
+  ],
+}
+`;
