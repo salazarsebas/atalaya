@@ -1,0 +1,111 @@
+{
+	"source": "starknet_getEvents, starknet_getBlockWithTxHashes and starknet_getClassHashAt on mainnet, recorded once from starknet-rpc.publicnode.com (spec 0.10.3). events keeps only the DAI and ETH events of the transaction below from the getEvents pages of block 60000.",
+	"blockNumber": 60000,
+	"transactionHash": "0x659efd2d551cf68d6b03d6fb8d4f2c8832868b24d09de490ded200d153739c5",
+	"classHashes": {
+		"0xda114221cb83fa859dbdb4c44beeaa0bb37c7537ad5ae66fe5e0efd20e6eb3": "0x1cb96b938da26c060d5fd807eef8b580c49490926393a5eeb408a89f84b9b46",
+		"0x49d36570d4e46f48e99674bd3fcc84644ddd6b96f7c741b1562b82f9e004dc7": "0xd0e183745e9dae3e4e78a8ffedcce0903fc4900beace4e0abf192d4c202da3"
+	},
+	"events": {
+		"events": [
+			{
+				"from_address": "0xda114221cb83fa859dbdb4c44beeaa0bb37c7537ad5ae66fe5e0efd20e6eb3",
+				"keys": [
+					"0x134692b230b9e1ffa39098904722134159652b09c5bc41d88d6698779d228ff"
+				],
+				"data": [
+					"0x6647e4014f073df9869e288f8a958a094564275f2ab48d2e7c8554990891fd2",
+					"0x10884171baf1914edc28d7afb619b40a4051cfae78a094a55d230f19e944a28",
+					"0x76484e20ed8b58a1",
+					"0x0"
+				],
+				"block_number": 60000,
+				"block_hash": "0x5c800c0b2c6a46f8d158f1ffa800124b237e07da542756a7796ddefbf9053c8",
+				"transaction_hash": "0x659efd2d551cf68d6b03d6fb8d4f2c8832868b24d09de490ded200d153739c5",
+				"transaction_index": 21,
+				"event_index": 0
+			},
+			{
+				"from_address": "0xda114221cb83fa859dbdb4c44beeaa0bb37c7537ad5ae66fe5e0efd20e6eb3",
+				"keys": [
+					"0x99cd8bde557814842a3121e8ddfd433a539b8c9f14bf31ebf108d12e6196e9"
+				],
+				"data": [
+					"0x6647e4014f073df9869e288f8a958a094564275f2ab48d2e7c8554990891fd2",
+					"0x10884171baf1914edc28d7afb619b40a4051cfae78a094a55d230f19e944a28",
+					"0x76484e20ed8b58a1",
+					"0x0"
+				],
+				"block_number": 60000,
+				"block_hash": "0x5c800c0b2c6a46f8d158f1ffa800124b237e07da542756a7796ddefbf9053c8",
+				"transaction_hash": "0x659efd2d551cf68d6b03d6fb8d4f2c8832868b24d09de490ded200d153739c5",
+				"transaction_index": 21,
+				"event_index": 1
+			},
+			{
+				"from_address": "0x49d36570d4e46f48e99674bd3fcc84644ddd6b96f7c741b1562b82f9e004dc7",
+				"keys": [
+					"0x99cd8bde557814842a3121e8ddfd433a539b8c9f14bf31ebf108d12e6196e9"
+				],
+				"data": [
+					"0x10884171baf1914edc28d7afb619b40a4051cfae78a094a55d230f19e944a28",
+					"0x6647e4014f073df9869e288f8a958a094564275f2ab48d2e7c8554990891fd2",
+					"0x10a12afbc3ef7c",
+					"0x0"
+				],
+				"block_number": 60000,
+				"block_hash": "0x5c800c0b2c6a46f8d158f1ffa800124b237e07da542756a7796ddefbf9053c8",
+				"transaction_hash": "0x659efd2d551cf68d6b03d6fb8d4f2c8832868b24d09de490ded200d153739c5",
+				"transaction_index": 21,
+				"event_index": 2
+			},
+			{
+				"from_address": "0x49d36570d4e46f48e99674bd3fcc84644ddd6b96f7c741b1562b82f9e004dc7",
+				"keys": [
+					"0x99cd8bde557814842a3121e8ddfd433a539b8c9f14bf31ebf108d12e6196e9"
+				],
+				"data": [
+					"0x6647e4014f073df9869e288f8a958a094564275f2ab48d2e7c8554990891fd2",
+					"0x1176a1bd84444c89232ec27754698e5d2e7e1a7f1539f12027f28b23ec9f3d8",
+					"0x15fa091f5446e",
+					"0x0"
+				],
+				"block_number": 60000,
+				"block_hash": "0x5c800c0b2c6a46f8d158f1ffa800124b237e07da542756a7796ddefbf9053c8",
+				"transaction_hash": "0x659efd2d551cf68d6b03d6fb8d4f2c8832868b24d09de490ded200d153739c5",
+				"transaction_index": 21,
+				"event_index": 3
+			}
+		]
+	},
+	"block": {
+		"status": "ACCEPTED_ON_L1",
+		"block_hash": "0x5c800c0b2c6a46f8d158f1ffa800124b237e07da542756a7796ddefbf9053c8",
+		"parent_hash": "0x4f7ad228a266c9b0d6c01360a7973b02396a175093d79d6630a7d9b5afb9520",
+		"block_number": 60000,
+		"new_root": "0x50c368e60e098554ef41514d42c44f16ad7d4e7e8fc20712f3b6ad9d19190f0",
+		"timestamp": 1684660070,
+		"sequencer_address": "0x1176a1bd84444c89232ec27754698e5d2e7e1a7f1539f12027f28b23ec9f3d8",
+		"l1_gas_price": {
+			"price_in_wei": "0x695620d3e",
+			"price_in_fri": "0x0"
+		},
+		"l1_data_gas_price": {
+			"price_in_wei": "0x1",
+			"price_in_fri": "0x1"
+		},
+		"l1_da_mode": "CALLDATA",
+		"starknet_version": "0.11.0.2",
+		"l2_gas_price": {
+			"price_in_wei": "0x1",
+			"price_in_fri": "0x1"
+		},
+		"transaction_commitment": "0xa281b30969d659b9cc648647aa2d77fcca46073a4b6198afe03fabba4f96e",
+		"event_commitment": "0x2e5086ecca680cd8659e5d84fb84c8f51ea33dc154ef6130882b82efb582ae6",
+		"receipt_commitment": "0x0",
+		"state_diff_commitment": "0x0",
+		"event_count": 945,
+		"transaction_count": 178,
+		"state_diff_length": 976
+	}
+}

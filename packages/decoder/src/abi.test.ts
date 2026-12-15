@@ -1,10 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import {
-	type Abi,
-	parseAbi,
-	parseClassAbi,
-	UnsupportedClassError,
-} from "./abi";
+import { type Abi, parseAbi, parseClassAbi } from "./abi";
 import { DecodeError } from "./felt";
 
 /**
@@ -131,7 +126,7 @@ describe("STRK token class (mainnet block 19559000)", () => {
 	test("parses the constructor and the l1 handler", () => {
 		const ctor = abi.functions.get("constructor");
 		expect(ctor?.kind).toBe("constructor");
-		expect(ctor?.inputs.map((input) => input.name)).toEqual([
+		expect(ctor?.inputs?.map((input) => input.name)).toEqual([
 			"name",
 			"symbol",
 			"decimals",
@@ -430,10 +425,29 @@ describe("parseAbi rejects", () => {
 });
 
 describe("parseClassAbi", () => {
-	test("rejects Cairo 0 classes explicitly", () => {
-		const legacy = { program: "H4sI", entry_points_by_type: {}, abi: [] };
-		expect(() => parseClassAbi(legacy)).toThrow(UnsupportedClassError);
-		expect(() => parseClassAbi(legacy)).toThrow(DecodeError);
+	test("parses a Cairo 0 class, whose abi is an array", () => {
+		const abi = parseClassAbi({
+			program: "H4sI",
+			entry_points_by_type: {},
+			abi: [{ type: "event", name: "Ping", keys: [], data: [] }],
+		});
+		expect(abi.events.get("Ping")).toEqual({
+			kind: "legacy",
+			name: "Ping",
+			inputs: [],
+		});
+	});
+
+	test("a Cairo 0 class with no abi is a decode error", () => {
+		for (const abi of [undefined, null]) {
+			const cls = { program: "H4sI", entry_points_by_type: {}, abi };
+			expect(() => parseClassAbi(cls)).toThrow(
+				new DecodeError("Cairo 0 class has no abi"),
+			);
+		}
+		expect(() =>
+			parseClassAbi({ program: "H4sI", entry_points_by_type: {} }),
+		).toThrow("Cairo 0 class has no abi");
 	});
 
 	test("rejects a class without a sierra program", () => {

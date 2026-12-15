@@ -46,5 +46,48 @@
 		"data": [
 			"0x3681e48229c3209f4f21f61351267f38cbac7a53cd66f718eba3ac938175526"
 		]
+	},
+	"daiApproval": {
+		"from_address": "0xda114221cb83fa859dbdb4c44beeaa0bb37c7537ad5ae66fe5e0efd20e6eb3",
+		"block_number": 60000,
+		"transaction_hash": "0x659efd2d551cf68d6b03d6fb8d4f2c8832868b24d09de490ded200d153739c5",
+		"keys": [
+			"0x134692b230b9e1ffa39098904722134159652b09c5bc41d88d6698779d228ff"
+		],
+		"data": [
+			"0x6647e4014f073df9869e288f8a958a094564275f2ab48d2e7c8554990891fd2",
+			"0x10884171baf1914edc28d7afb619b40a4051cfae78a094a55d230f19e944a28",
+			"0x76484e20ed8b58a1",
+			"0x0"
+		]
+	},
+	"daiTransfer": {
+		"from_address": "0xda114221cb83fa859dbdb4c44beeaa0bb37c7537ad5ae66fe5e0efd20e6eb3",
+		"block_number": 60000,
+		"transaction_hash": "0x659efd2d551cf68d6b03d6fb8d4f2c8832868b24d09de490ded200d153739c5",
+		"keys": [
+			"0x99cd8bde557814842a3121e8ddfd433a539b8c9f14bf31ebf108d12e6196e9"
+		],
+		"data": [
+			"0x6647e4014f073df9869e288f8a958a094564275f2ab48d2e7c8554990891fd2",
+			"0x10884171baf1914edc28d7afb619b40a4051cfae78a094a55d230f19e944a28",
+			"0x76484e20ed8b58a1",
+			"0x0"
+		]
+	},
+	"argentExecuted": {
+		"from_address": "0x55e85e07618bd85c185b3630e52f1c2e979b89b5e719943d1faba883031c860",
+		"block_number": 60000,
+		"transaction_hash": "0x35fe1d2a28cc6c9c0fd393021cb593dee903c721e7cd4f475631441bcb6fd55",
+		"keys": [
+			"0x5ad857f66a5b55f1301ff1ed7e098ac6d4433148f0b72ebc4a2945ab85ad53"
+		],
+		"data": [
+			"0x35fe1d2a28cc6c9c0fd393021cb593dee903c721e7cd4f475631441bcb6fd55",
+			"0x3",
+			"0x1",
+			"0x18cbbba4f82a23",
+			"0x0"
+		]
 	}
 }

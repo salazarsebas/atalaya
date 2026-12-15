@@ -1,10 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import {
-	type Abi,
-	parseAbi,
-	parseClassAbi,
-	UnsupportedClassError,
-} from "./abi";
+import { type Abi, parseAbi } from "./abi";
+import { parseCairo0Abi } from "./abi-cairo0";
 import {
 	decodeCall,
 	decodeExecute,
@@ -41,6 +37,7 @@ const fixture = async <T>(name: string) =>
 const txs = await fixture<{
 	currentMulticall: InvokeTransaction;
 	legacyMulticall: InvokeTransaction;
+	cairo0Multicall: InvokeTransaction;
 }>("mainnet-execute.json");
 
 /** Braavos account 0x05317e2b...c531, class 0x816dd029...6253, recorded at block 900017. */
@@ -61,7 +58,33 @@ const BRAAVOS =
 	0x5317e2b02bd2b8f90dec3a97a47f05dfe1586e21fb9284f7585ce47dfc2c531n;
 const AMOUNT = 0xd02ab486cedc0000n;
 
-const cairo0Class = { program: "H4sI", entry_points_by_type: {}, abi: [] };
+/**
+ * Cairo 0 class ABIs recorded at block 60000 with the address and class hash
+ * next to each. The empty `program` only marks a class as Cairo 0.
+ */
+const cairo0 = await fixture<
+	Record<
+		"dai" | "argentAccount" | "argentProxy" | "starkgateProxy" | "ozProxy",
+		{ address: string; classHash: string; abi: unknown[] }
+	>
+>("cairo0-classes.json");
+const cairo0Class = (abi: unknown[]) => ({
+	program: "",
+	entry_points_by_type: {},
+	abi,
+});
+/** DAI, class 0x1cb96b93...9b46, not a proxy. */
+const DAI = BigInt(cairo0.dai.address);
+/** USDC, StarkGate proxy class 0x52c7ba99...ff62. */
+const USDC = BigInt(cairo0.starkgateProxy.address);
+/** mySwap, proxy class 0x7e35b811...9cf. */
+const MYSWAP = BigInt(cairo0.ozProxy.address);
+const cairo0Abis = new Map<bigint, Abi>([
+	[DAI, parseCairo0Abi(cairo0.dai.abi)],
+	[USDC, parseCairo0Abi(cairo0.starkgateProxy.abi)],
+	[MYSWAP, parseCairo0Abi(cairo0.ozProxy.abi)],
+]);
+const cairo0Abi = (to: bigint) => cairo0Abis.get(to) ?? null;
 
 const abis = new Map<bigint, Abi>([
 	[STRK, strk],
@@ -107,16 +130,13 @@ describe("mainnet multicalls", () => {
 		});
 	});
 
-	test("Cairo 0 account approve then swap, legacy layout (block 60000, tx 0x35fe1d2a...fd55)", () => {
+	test("Cairo 0 account approve then swap, both targets proxies, legacy layout (block 60000, tx 0x35fe1d2a...fd55)", () => {
 		const tx = txs.legacyMulticall;
-		const POOL =
-			0x10884171baf1914edc28d7afb619b40a4051cfae78a094a55d230f19e944a28n;
-		const TOKEN =
-			0x53c91253bc9682c04929ca02ed00b3e423f6710d2ee7e0d5ebb06f3ecf368a8n;
-		expect(executeLayout(cairo0Class)).toBe("legacy");
-		const calls = decodeExecute(tx.calldata, "legacy", () =>
-			parseClassAbi(cairo0Class),
-		);
+		const POOL = MYSWAP;
+		const TOKEN = USDC;
+		expect(BigInt(tx.sender_address)).toBe(BigInt(cairo0.argentProxy.address));
+		expect(executeLayout(cairo0Class(cairo0.argentProxy.abi))).toBe("legacy");
+		const calls = decodeExecute(tx.calldata, "legacy", cairo0Abi);
 		expect(calls).toEqual([
 			{
 				to: TOKEN,
@@ -129,6 +149,27 @@ describe("mainnet multicalls", () => {
 				to: POOL,
 				selector: selector("swap"),
 				calldata: [1n, TOKEN, 0xc0a1bbn, 0n, 0x1839dc013e50c2n, 0n],
+				function: null,
+				inputs: null,
+			},
+		]);
+	});
+
+	test("Cairo 0 DAI approve decoded, the swap through the mySwap proxy kept raw (block 60000, tx 0x659efd2d...39c5)", () => {
+		const tx = txs.cairo0Multicall;
+		const AMOUNT = 0x76484e20ed8b58a1n;
+		expect(decodeExecute(tx.calldata, "legacy", cairo0Abi)).toEqual([
+			{
+				to: DAI,
+				selector: selector("approve"),
+				calldata: [MYSWAP, AMOUNT, 0n],
+				function: "approve",
+				inputs: { spender: MYSWAP, amount: AMOUNT },
+			},
+			{
+				to: MYSWAP,
+				selector: selector("swap"),
+				calldata: [2n, DAI, AMOUNT, 0n, 0x106eed32129ee1n, 0n],
 				function: null,
 				inputs: null,
 			},
@@ -277,7 +318,7 @@ describe("decodeCall", () => {
 });
 
 describe("decodeExecute", () => {
-	test("propagates errors from abiOf other than UnsupportedClassError", () => {
+	test("propagates errors from abiOf", () => {
 		const failure = new Error("class registry offline");
 		expect(() =>
 			decodeExecute(txs.currentMulticall.calldata, "current", () => {
@@ -286,15 +327,29 @@ describe("decodeExecute", () => {
 		).toThrow(failure);
 	});
 
-	test("treats UnsupportedClassError from abiOf as an unavailable abi", () => {
-		const calls = decodeExecute(
-			txs.currentMulticall.calldata,
-			"current",
-			() => {
-				throw new UnsupportedClassError("Cairo 0 classes are not supported");
-			},
+	test("propagates an unknown selector on a Cairo 0 class that is not a proxy (synthetic: block 60000 DAI approve with selector 0x1)", () => {
+		const [approve] = splitExecuteCalldata(
+			txs.cairo0Multicall.calldata,
+			"legacy",
 		);
-		expect(calls.map((call) => call.inputs)).toEqual([null, null]);
+		if (approve === undefined) throw new Error("empty multicall");
+		expect(() =>
+			decodeCall(cairo0Abi(DAI), { ...approve, selector: 1n }),
+		).toThrow(UnknownFunctionError);
+	});
+
+	test("a raw input function keeps its felts under its name (synthetic call to the Argent __validate_deploy__)", () => {
+		const argent = parseCairo0Abi(cairo0.argentAccount.abi);
+		const call = {
+			to: 1n,
+			selector: selector("__validate_deploy__"),
+			calldata: [7n, 8n],
+		};
+		expect(decodeCall(argent, call)).toEqual({
+			...call,
+			function: "__validate_deploy__",
+			inputs: null,
+		});
 	});
 });
 
@@ -348,6 +403,109 @@ describe("executeLayout", () => {
 		expect(() => executeLayout(sierraClass([]))).toThrow(
 			"account class has no __execute__ function",
 		);
+	});
+
+	test("Cairo 0: the Argent implementation and its proxy are legacy (block 60000)", () => {
+		expect(executeLayout(cairo0Class(cairo0.argentAccount.abi))).toBe("legacy");
+		expect(executeLayout(cairo0Class(cairo0.argentProxy.abi))).toBe("legacy");
+	});
+
+	test("Cairo 0: a class with neither __execute__ nor __default__ is rejected (DAI, block 60000)", () => {
+		expect(() => executeLayout(cairo0Class(cairo0.dai.abi))).toThrow(
+			"account class has no __execute__ function",
+		);
+	});
+
+	test("Cairo 0: rejects an __execute__ of another shape", () => {
+		const callArray = {
+			type: "struct",
+			name: "CallArray",
+			size: 4,
+			members: ["to", "selector", "data_offset", "data_len"].map(
+				(name, offset) => ({ name, type: "felt", offset }),
+			),
+		};
+		const execute = (inputs: [string, string][]) =>
+			cairo0Class([
+				callArray,
+				{
+					type: "function",
+					name: "__execute__",
+					inputs: inputs.map(([name, type]) => ({ name, type })),
+					outputs: [],
+				},
+			]);
+		const shapes: [string, string][][] = [
+			[
+				["to", "felt"],
+				["selector", "felt"],
+				["calldata_len", "felt"],
+				["calldata", "felt*"],
+				["nonce", "felt"],
+			],
+			[
+				["call_array_len", "felt"],
+				["call_array", "CallArray*"],
+				["calldata_len", "felt"],
+				["calldata", "felt*"],
+				["nonce", "felt"],
+			],
+			[
+				["call_array_len", "felt"],
+				["call_array", "felt*"],
+				["calldata_len", "felt"],
+				["calldata", "felt*"],
+			],
+		];
+		for (const inputs of shapes) {
+			expect(() => executeLayout(execute(inputs))).toThrow(
+				"Cairo 0 account __execute__ does not take (call_array: CallArray*, calldata: felt*)",
+			);
+		}
+		expect(
+			executeLayout(
+				execute([
+					["call_array_len", "felt"],
+					["call_array", "CallArray*"],
+					["calldata_len", "felt"],
+					["calldata", "felt*"],
+				]),
+			),
+		).toBe("legacy");
+	});
+
+	test("Cairo 0: rejects a call array that is not exactly four felts", () => {
+		for (const names of [
+			["to", "selector", "data_len"],
+			["to", "selector", "data_offset", "data_len", "extra"],
+		]) {
+			const account = cairo0Class([
+				{
+					type: "struct",
+					name: "CallArray",
+					size: names.length,
+					members: names.map((name, offset) => ({
+						name,
+						type: "felt",
+						offset,
+					})),
+				},
+				{
+					type: "function",
+					name: "__execute__",
+					inputs: [
+						{ name: "call_array_len", type: "felt" },
+						{ name: "call_array", type: "CallArray*" },
+						{ name: "calldata_len", type: "felt" },
+						{ name: "calldata", type: "felt*" },
+					],
+					outputs: [],
+				},
+			]);
+			expect(() => executeLayout(account)).toThrow(
+				"Cairo 0 account __execute__ does not take (call_array: CallArray*, calldata: felt*)",
+			);
+		}
 	});
 
 	test("rejects an __execute__ with another shape", () => {

@@ -1,27 +1,33 @@
+import { parseCairo0Abi } from "./abi-cairo0";
 import { type AbiType, parseTypeName } from "./abi-type";
 import { DecodeError } from "./felt";
-
-/** Thrown for classes this parser does not handle, such as Cairo 0 (deprecated) classes. */
-export class UnsupportedClassError extends DecodeError {
-	override name = "UnsupportedClassError";
-}
 
 export interface AbiParam {
 	name: string;
 	type: AbiType;
 }
 
+/**
+ * `inputs` is null for a Cairo 0 `@raw_input` entry point and `outputs` for a
+ * `@raw_output` one: their felts are passed through unencoded, so there is
+ * nothing to decode. Sierra functions always declare both.
+ */
 export type AbiFunction =
 	| {
 			kind: "function" | "l1_handler";
 			name: string;
-			inputs: AbiParam[];
-			outputs: AbiType[];
+			inputs: AbiParam[] | null;
+			outputs: AbiType[] | null;
 			stateMutability: "external" | "view";
 			/** The interface that declares the function, or null for a top-level entry. */
 			interface: string | null;
 	  }
-	| { kind: "constructor"; name: string; inputs: AbiParam[]; interface: null };
+	| {
+			kind: "constructor";
+			name: string;
+			inputs: AbiParam[] | null;
+			interface: null;
+	  };
 
 export type AbiEventField =
 	| { name: string; kind: "key" | "data"; type: AbiType }
@@ -31,7 +37,10 @@ export type AbiEventField =
 export type AbiEvent =
 	| { kind: "struct"; name: string; members: AbiEventField[] }
 	| { kind: "enum"; name: string; variants: AbiEventField[] }
-	/** Cairo 1.0 and 1.1 event, declared as a function: a name and its inputs, without field kinds. */
+	/**
+	 * Cairo 0, 1.0 and 1.1 event: a name and its inputs, without field kinds. The
+	 * selector of the name is the only key and every input goes to data.
+	 */
 	| { kind: "legacy"; name: string; inputs: AbiParam[] };
 
 export interface AbiStruct {
@@ -55,7 +64,7 @@ export interface AbiImpl {
 	interfaceName: string;
 }
 
-/** A parsed Sierra ABI. Every map keeps the order in which entries appear in the ABI. */
+/** A parsed Sierra or Cairo 0 ABI. Every map keeps the order in which entries appear in the ABI. */
 export interface Abi {
 	/** Functions, L1 handlers and the constructor, including those declared inside interfaces, keyed by name. */
 	functions: ReadonlyMap<string, AbiFunction>;
@@ -68,12 +77,17 @@ export interface Abi {
 
 /**
  * Parses the ABI of a class returned by `starknet_getClass` or
- * `starknet_getClassAt`. Only Sierra (Cairo 1 and later) classes are supported.
+ * `starknet_getClassAt`: a Sierra class, whose `abi` is a JSON string, or a
+ * Cairo 0 class, whose `abi` is an array (see `parseCairo0Abi`). A Cairo 0
+ * class may have no `abi` at all, which is a `DecodeError`.
  */
 export function parseClassAbi(contractClass: unknown): Abi {
 	const cls = asObject(contractClass, "contract class");
 	if (isCairo0Class(cls)) {
-		throw new UnsupportedClassError("Cairo 0 classes are not supported");
+		if (cls.abi === undefined || cls.abi === null) {
+			throw new DecodeError("Cairo 0 class has no abi");
+		}
+		return parseCairo0Abi(asArray(cls.abi, "Cairo 0 class abi"));
 	}
 	if (!("sierra_program" in cls)) {
 		throw new DecodeError("contract class has no sierra_program");
@@ -91,6 +105,17 @@ export function isCairo0Class(contractClass: unknown): boolean {
 	);
 }
 
+/**
+ * True when the ABI declares a Cairo 0 `__default__` entry point with raw
+ * input, which forwards every selector the class does not declare to another
+ * class, as proxies do. Calls and events of such a contract may belong to that
+ * other class, the implementation, which is not resolved yet (#20).
+ */
+export function hasDefaultEntryPoint(abi: Abi): boolean {
+	const fallback = abi.functions.get("__default__");
+	return fallback?.kind === "function" && fallback.inputs === null;
+}
+
 /** Parses a Sierra ABI, either as the JSON string stored in the class or as the decoded array. */
 export function parseAbi(abi: string | readonly unknown[]): Abi {
 	let entries: unknown = abi;
@@ -105,7 +130,7 @@ export function parseAbi(abi: string | readonly unknown[]): Abi {
 	return new AbiBuilder(asArray(entries, "abi")).build();
 }
 
-type Entry = Record<string, unknown>;
+export type Entry = Record<string, unknown>;
 
 const ENTRY_TYPES = new Set([
 	"function",
@@ -359,25 +384,25 @@ function entryName(item: Entry): string {
 	return asString(item.name, `${entryType(item)} name`);
 }
 
-function duplicate(what: string, name: string): never {
+export function duplicate(what: string, name: string): never {
 	throw new DecodeError(`duplicate ${what} ${name}`);
 }
 
-function asObject(value: unknown, context: string): Entry {
+export function asObject(value: unknown, context: string): Entry {
 	if (typeof value !== "object" || value === null || Array.isArray(value)) {
 		throw new DecodeError(`${context} must be an object`);
 	}
 	return value as Entry;
 }
 
-function asArray(value: unknown, context: string): readonly unknown[] {
+export function asArray(value: unknown, context: string): readonly unknown[] {
 	if (!Array.isArray(value)) {
 		throw new DecodeError(`${context} must be an array`);
 	}
 	return value;
 }
 
-function asString(value: unknown, context: string): string {
+export function asString(value: unknown, context: string): string {
 	if (typeof value !== "string") {
 		throw new DecodeError(`${context} must be a string`);
 	}

@@ -9,7 +9,7 @@ export type {
 	AbiParam,
 	AbiStruct,
 } from "./abi";
-export { parseAbi, parseClassAbi, UnsupportedClassError } from "./abi";
+export { hasDefaultEntryPoint, parseAbi, parseClassAbi } from "./abi";
 export type { AbiType, NamedTypeResolver, PrimitiveName } from "./abi-type";
 export { parseTypeName } from "./abi-type";
 export type { DecodedEvent, RawEvent } from "./event";

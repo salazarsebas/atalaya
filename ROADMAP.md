@@ -13,6 +13,7 @@ Each milestone maps to a set of GitHub issues. Dates are intentionally left out 
 
 - [x] Track `class_hash` per contract address across blocks, including `replace_class` upgrades
 - [x] Cache classes locally so decoding never refetches the same class twice
+- [x] Parse Cairo 0 (deprecated) class ABIs: `felt`, `x_len` plus `x: T*` arrays, structs and `Uint256`, raw `__default__` entry points, and decode their events and calls
 
 ## Milestone 3: storage and queries
 

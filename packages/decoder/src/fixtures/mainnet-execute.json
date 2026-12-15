@@ -48,5 +48,33 @@
 			"0x1839dc013e50c2",
 			"0x0"
 		]
+	},
+	"cairo0Multicall": {
+		"transaction_hash": "0x659efd2d551cf68d6b03d6fb8d4f2c8832868b24d09de490ded200d153739c5",
+		"block_number": 60000,
+		"type": "INVOKE",
+		"version": "0x1",
+		"sender_address": "0x6647e4014f073df9869e288f8a958a094564275f2ab48d2e7c8554990891fd2",
+		"calldata": [
+			"0x2",
+			"0xda114221cb83fa859dbdb4c44beeaa0bb37c7537ad5ae66fe5e0efd20e6eb3",
+			"0x219209e083275171774dab1df80982e9df2096516f06319c5c6d71ae0a8480c",
+			"0x0",
+			"0x3",
+			"0x10884171baf1914edc28d7afb619b40a4051cfae78a094a55d230f19e944a28",
+			"0x15543c3708653cda9d418b4ccd3be11368e40636c10c44b18cfe756b6d88b29",
+			"0x3",
+			"0x6",
+			"0x9",
+			"0x10884171baf1914edc28d7afb619b40a4051cfae78a094a55d230f19e944a28",
+			"0x76484e20ed8b58a1",
+			"0x0",
+			"0x2",
+			"0xda114221cb83fa859dbdb4c44beeaa0bb37c7537ad5ae66fe5e0efd20e6eb3",
+			"0x76484e20ed8b58a1",
+			"0x0",
+			"0x106eed32129ee1",
+			"0x0"
+		]
 	}
 }
