@@ -4,9 +4,9 @@ Each milestone maps to a set of GitHub issues. Dates are intentionally left out 
 
 ## Milestone 1: decoder foundations
 
-- [ ] Cairo primitive decoding: `felt252`, integers up to `u256`, `bool`, `ContractAddress`, short strings and `ByteArray`
-- [ ] Parse Sierra ABIs fetched with `starknet_getClass`
-- [ ] Decode events, including the pre and post Cairo 2.3 key layouts and nested enums and structs
+- [x] Cairo primitive decoding: `felt252`, integers up to `u256`, `bool`, `ContractAddress`, short strings and `ByteArray`
+- [x] Parse Sierra ABIs fetched with `starknet_getClass`
+- [x] Decode events, including the pre and post Cairo 2.3 key layouts and nested enums and structs
 - [ ] Decode transaction calldata through `__execute__` multicalls
 
 ## Milestone 2: class registry
