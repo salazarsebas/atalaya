@@ -261,6 +261,36 @@ describe("writing a range again", () => {
 		]);
 	});
 
+	test("ranges sharing one boundary block overlap, at either end", async () => {
+		const middle = strkRows.filter((row) => row.blockNumber === 8987785);
+		await writeEvents(
+			directory,
+			{ fromBlock: 8987785, toBlock: 8987785 },
+			middle,
+		);
+		const existing = `date=2026-04-20/contract_address=${STRK}/8987785-8987785.parquet`;
+		for (const range of [
+			{ fromBlock: 8987785, toBlock: 8987786 },
+			{ fromBlock: 8987784, toBlock: 8987785 },
+		]) {
+			await expect(
+				writeEvents(
+					directory,
+					range,
+					strkRows.filter(
+						(row) =>
+							row.blockNumber >= range.fromBlock &&
+							row.blockNumber <= range.toBlock,
+					),
+				),
+			).rejects.toThrow(`overlap files of another range: ${existing}`);
+			expect(await files()).toEqual([existing]);
+		}
+		expect(await query(`SELECT count(*) AS rows FROM ${glob()}`)).toEqual([
+			{ rows: "20" },
+		]);
+	});
+
 	test("replaces only the partitions the new rows touch (synthetic second contract 0x1234)", async () => {
 		const other = strkRows.map((row) => ({
 			...row,
@@ -277,6 +307,17 @@ describe("writing a range again", () => {
 			{ contract_address: STRK, rows: "1" },
 		]);
 	});
+});
+
+test("writes to a directory whose path contains an apostrophe", async () => {
+	const quoted = join(directory, "it's data");
+	expect(await writeEvents(quoted, STRK_RANGE, strkRows)).toEqual([
+		join(quoted, STRK_FILE),
+	]);
+	const path = `${quoted.replaceAll("'", "''")}/**/*.parquet`;
+	expect(
+		await query(`SELECT count(*) AS rows FROM read_parquet('${path}')`),
+	).toEqual([{ rows: "31" }]);
 });
 
 describe("rows that do not belong in the write", () => {
