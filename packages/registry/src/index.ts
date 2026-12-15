@@ -1,3 +1,5 @@
+export type { ClassCache, ClassCacheOptions } from "./class-cache";
+export { createClassCache } from "./class-cache";
 export type { ClassRegistry, RegistryHead } from "./registry";
 export {
 	AmbiguousClassError,
