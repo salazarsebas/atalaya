@@ -1,0 +1,13 @@
+{
+	"name": "@atalaya/storage",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"main": "src/index.ts",
+	"license": "Apache-2.0",
+	"dependencies": {
+		"@atalaya/decoder": "workspace:*",
+		"@atalaya/registry": "workspace:*",
+		"@duckdb/node-api": "2.0.1-r.1"
+	}
+}

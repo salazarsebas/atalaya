@@ -16,7 +16,7 @@ Each milestone maps to a set of GitHub issues. Dates are intentionally left out 
 
 ## Milestone 3: storage and queries
 
-- [ ] Write decoded events to partitioned Parquet
+- [x] Write decoded events to partitioned Parquet
 - [ ] Query the output with DuckDB, locally and in the browser
 - [ ] Handle reorgs and block finality (`PRE_CONFIRMED`, `ACCEPTED_ON_L2`, `ACCEPTED_ON_L1`)
 
