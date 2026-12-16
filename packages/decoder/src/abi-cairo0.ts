@@ -27,7 +27,9 @@ import { DecodeError } from "./felt";
  *   `(retdata_size, retdata: felt*)` gives `outputs: null`: those felts are
  *   passed through unencoded.
  * - Events are Cairo 1.0 style `legacy` events: the compiler emits the event
- *   selector as the only key and every member in data.
+ *   selector as the only key and every member in data. A name declared more
+ *   than once, as when a contract imports a library that declares it too,
+ *   goes to `ambiguousEvents` instead: every declaration is still checked.
  *
  * Throws `DecodeError` on anything the Cairo 0 compiler does not produce.
  */
@@ -36,6 +38,7 @@ export function parseCairo0Abi(entries: readonly unknown[]): Abi {
 	const types = new Cairo0Types(items);
 	const functions = new Map<string, AbiFunction>();
 	const events = new Map<string, AbiEvent>();
+	const declarations = new Map<string, number>();
 	for (const item of items) {
 		const type = asString(item.type, "abi entry type");
 		const name = asString(item.name, `${type} name`);
@@ -43,7 +46,7 @@ export function parseCairo0Abi(entries: readonly unknown[]): Abi {
 			case "struct":
 				break;
 			case "event":
-				if (events.has(name)) duplicate("event", name);
+				declarations.set(name, (declarations.get(name) ?? 0) + 1);
 				if (asArray(item.keys, `event ${name} keys`).length > 0) {
 					throw new DecodeError(
 						`event ${name} declares keys, which Cairo 0 events do not have`,
@@ -65,9 +68,16 @@ export function parseCairo0Abi(entries: readonly unknown[]): Abi {
 				throw new DecodeError(`unknown Cairo 0 abi entry type ${type}`);
 		}
 	}
+	const ambiguousEvents = new Map<string, number>();
+	for (const [name, count] of declarations) {
+		if (count === 1) continue;
+		events.delete(name);
+		ambiguousEvents.set(name, count);
+	}
 	return {
 		functions,
 		events,
+		ambiguousEvents,
 		structs: types.structs,
 		enums: new Map(),
 		interfaces: new Map(),

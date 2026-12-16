@@ -27,6 +27,15 @@ const argent = parseCairo0Abi(classes.argentAccount.abi);
 /** StarkGate proxy of USDC 0x053c9125...68a8, class 0x52c7ba99...ff62. */
 const starkgate = parseCairo0Abi(classes.starkgateProxy.abi);
 
+/** JediSwap V1 pair 0x04d0390b...db6a, implementation class 0x2b39bc3f...0d3b behind an OpenZeppelin proxy. */
+const jediswapPair = parseCairo0Abi(
+	(
+		(await Bun.file(
+			new URL("./fixtures/jediswap-v1-pair.json", import.meta.url),
+		).json()) as { abi: unknown[] }
+	).abi,
+);
+
 const felt: AbiType = { kind: "primitive", name: "felt252" };
 const u256: AbiType = { kind: "primitive", name: "u256" };
 const feltArray: AbiType = { kind: "array", element: felt };
@@ -162,6 +171,69 @@ describe("mainnet Cairo 0 classes (block 60000)", () => {
 		]) {
 			expect(hasDefaultEntryPoint(parseCairo0Abi(proxy.abi))).toBe(true);
 		}
+	});
+});
+
+describe("event names declared more than once", () => {
+	const event = (name: string, data: unknown[], keys: unknown[] = []) => ({
+		type: "event",
+		name,
+		keys,
+		data,
+	});
+
+	test("JediSwap V1 pair: Transfer and Approval from the ERC20 library and the pair (recorded at block 19590686)", () => {
+		expect(jediswapPair.ambiguousEvents).toEqual(
+			new Map([
+				["Transfer", 2],
+				["Approval", 2],
+			]),
+		);
+		expect([...jediswapPair.events.keys()]).toEqual([
+			"Upgraded",
+			"AdminChanged",
+			"Mint",
+			"Burn",
+			"Swap",
+			"Sync",
+		]);
+		expect(jediswapPair.events.get("Swap")).toEqual({
+			kind: "legacy",
+			name: "Swap",
+			inputs: [
+				{ name: "sender", type: felt },
+				{ name: "amount0In", type: u256 },
+				{ name: "amount1In", type: u256 },
+				{ name: "amount0Out", type: u256 },
+				{ name: "amount1Out", type: u256 },
+				{ name: "to", type: felt },
+			],
+		});
+	});
+
+	test("an event declared once is not ambiguous", () => {
+		expect(dai.ambiguousEvents.size).toBe(0);
+		expect(dai.events.has("Transfer")).toBe(true);
+	});
+
+	test("declarations of different layouts, counted", () => {
+		const abi = parseCairo0Abi([
+			event("E", [param("a", "felt")]),
+			event("E", []),
+			event("E", [param("a", "felt"), param("b", "felt")]),
+			event("F", []),
+		]);
+		expect(abi.ambiguousEvents).toEqual(new Map([["E", 3]]));
+		expect([...abi.events.keys()]).toEqual(["F"]);
+	});
+
+	test("every declaration is still checked", () => {
+		expect(() =>
+			parseCairo0Abi([event("E", []), event("E", [], [param("k", "felt")])]),
+		).toThrow("event E declares keys, which Cairo 0 events do not have");
+		expect(() =>
+			parseCairo0Abi([event("E", []), event("E", [param("a", "Missing")])]),
+		).toThrow("unknown type Missing");
 	});
 });
 

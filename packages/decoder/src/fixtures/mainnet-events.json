@@ -89,5 +89,41 @@
 			"0x18cbbba4f82a23",
 			"0x0"
 		]
+	},
+	"jediswapSwap": {
+		"from_address": "0x4d0390b777b424e43839cd1e744799f3de6c176c7e32c1812a41dbd9c19db6a",
+		"block_number": 19589730,
+		"transaction_hash": "0x6f76c49572922638f4124a15d7a21b0fec7ba7630c69902b8f03ee47c0fb041",
+		"event_index": 5,
+		"keys": [
+			"0xe316f0d9d2a3affa97de1d99bb2aac0538e2666d0d8545545ead241ef0ccab"
+		],
+		"data": [
+			"0x3c34c0ba7711888d6a2f96012e74e94dac01dcdce750775085b95870abffb43",
+			"0x0",
+			"0x0",
+			"0x32c9805",
+			"0x0",
+			"0x89ef18918e9351",
+			"0x0",
+			"0x0",
+			"0x0",
+			"0x3c34c0ba7711888d6a2f96012e74e94dac01dcdce750775085b95870abffb43"
+		]
+	},
+	"jediswapTransfer": {
+		"from_address": "0x4d0390b777b424e43839cd1e744799f3de6c176c7e32c1812a41dbd9c19db6a",
+		"block_number": 19506358,
+		"transaction_hash": "0x2142ffbd39d477432c08a5de60ec050ccbee83859b20096f015930365c91483",
+		"event_index": 3,
+		"keys": [
+			"0x99cd8bde557814842a3121e8ddfd433a539b8c9f14bf31ebf108d12e6196e9"
+		],
+		"data": [
+			"0x4d0390b777b424e43839cd1e744799f3de6c176c7e32c1812a41dbd9c19db6a",
+			"0x0",
+			"0x3dc6d629b2",
+			"0x0"
+		]
 	}
 }

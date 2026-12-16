@@ -49,6 +49,7 @@ class EventTable {
 	private readonly enums = new Map<string, Map<bigint, Selection>>();
 	private root: string | null | undefined;
 	private legacy: Map<bigint, AbiEvent> | undefined;
+	private ambiguous: Map<bigint, [string, number]> | undefined;
 
 	constructor(private readonly abi: Abi) {}
 
@@ -56,7 +57,10 @@ class EventTable {
 	rootEvent(): string | null {
 		if (this.root !== undefined) return this.root;
 		const events = [...this.abi.events.values()];
-		if (events.some((event) => event.kind === "legacy")) {
+		if (
+			this.abi.ambiguousEvents.size > 0 ||
+			events.some((event) => event.kind === "legacy")
+		) {
 			this.root = null;
 			return null;
 		}
@@ -88,6 +92,19 @@ class EventTable {
 			);
 		}
 		return this.legacy.get(key);
+	}
+
+	/** The ABI's name for a Cairo 0 selector it declares more than once, with the number of declarations. */
+	ambiguousEvent(key: bigint): [string, number] | undefined {
+		if (this.ambiguous === undefined) {
+			this.ambiguous = new Map(
+				[...this.abi.ambiguousEvents].map((entry) => [
+					selector(entry[0]),
+					entry,
+				]),
+			);
+		}
+		return this.ambiguous.get(key);
 	}
 
 	select(enumName: string, key: bigint): Selection | undefined {
@@ -186,6 +203,13 @@ class EventDecoder {
 
 	legacy(): DecodedEvent {
 		const key = this.keys.next();
+		const ambiguous = this.table.ambiguousEvent(key);
+		if (ambiguous !== undefined) {
+			const [name, count] = ambiguous;
+			throw new DecodeError(
+				`event ${name} is declared ${count} times in the abi, so its fields are ambiguous`,
+			);
+		}
 		const event = this.table.legacyEvent(key);
 		if (event?.kind !== "legacy") throw new UnknownEventError(key, "the abi");
 		return {
