@@ -164,8 +164,11 @@ const EKUBO_CORE = felt(
  *
  * Left out: the class the Core was deployed with in block 165387, 0x1de6097c...7977, which
  * emitted no swap, and the migration class 0x359c9d24...f2cb, which the Core ran only inside tx
- * 0x5447dbd4...1306 of block 935991. Its two `Swapped` events move nothing, and the registry
- * gives them the class at the block, the one listed from 935991.
+ * 0x5447dbd4...1306 of block 935991. Its two `Swapped` events move nothing.
+ *
+ * By design, the class registry gives no class to any event of a contract in a block where it
+ * replaced its class, so every Core event of the Core's upgrade blocks, the first block of each
+ * class below and the migration block among them, is excluded as `ambiguous_class`.
  */
 const EKUBO_CLASSES = new Set(
 	[
@@ -371,6 +374,10 @@ const READERS: readonly Reader[] = [ekubo];
  * A multi-hop swap, through a router or an aggregator, is one row per pool it crosses, in event
  * order; rows are never merged across hops or with the aggregator's own events, which are not
  * read: they repeat the pool swaps they route.
+ *
+ * Every Core event of a block in which the Core replaced its class, each first block listed in
+ * `EKUBO_CLASSES`, comes from the registry as `ambiguous_class` and is excluded with that reason:
+ * which class emitted it is not known for certain.
  *
  * Decimals come only from `options.decimals`, never from a guess.
  */

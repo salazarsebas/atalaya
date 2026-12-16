@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
+import { selector } from "@atalaya/decoder";
 import type { EventRow } from "@atalaya/storage";
 import { type DexTrade, dexTrades } from "./dex";
-import { dex, dexRows } from "./fixtures/mainnet";
+import { dex, dexMigrationRows, dexRows } from "./fixtures/mainnet";
 
 const ETH = "0x49d36570d4e46f48e99674bd3fcc84644ddd6b96f7c741b1562b82f9e004dc7";
 const STRK =
@@ -262,13 +263,38 @@ describe("mainnet cases", () => {
 	/**
 	 * Block 935991, tx 0x5447dbd4...1306: the owner replaces the Core's class with a migration
 	 * class, 0x359c9d24...f2cb, which emits two `Swapped` with locker 0 and zero amounts and
-	 * deltas, then replaces it with 0x27ecc724...871b within the same transaction. The registry
-	 * gives the class at the block, so the rows carry the second class; they move nothing.
+	 * deltas, then replaces it with 0x27ecc724...871b within the same transaction. The state
+	 * update of the block lists the Core in `replaced_classes`, so the registry gives every Core
+	 * event of the block no class, as in every block where the Core replaced its class.
 	 */
-	test("the swaps of the 935991 migration are not trades", () => {
+	test("the registry leaves the swaps of the 935991 migration ambiguous", async () => {
+		const migration = await dexMigrationRows();
+		const swapped = migration.filter(
+			(row) => BigInt(row.keys[0] as string) === selector("Swapped"),
+		);
+		expect(swapped.length).toBe(2);
+		expect(
+			migration.every(
+				(row) =>
+					row.decodeStatus === "ambiguous_class" && row.classHash === null,
+			),
+		).toBe(true);
+		const { trades, excluded } = dexTrades(migration, { decimals });
+		expect(trades).toEqual([]);
+		expect(excluded.map((item) => [item.eventIndex, item.reason])).toEqual([
+			[2, "ambiguous_class"],
+			[3, "ambiguous_class"],
+		]);
+		expect(recorded("migration").transfers).toEqual([]);
+	});
+
+	/**
+	 * A defensive check, not the pipeline: `dexRows` pins the class at the block, which the
+	 * registry would not. Even so, the migration's swaps move nothing and are not trades.
+	 */
+	test("the migration swaps are not trades even with the class pinned", () => {
 		const swapped = swappedOf("migration");
 		expect(swapped.length).toBe(2);
-		expect(recorded("migration").transfers).toEqual([]);
 		for (const row of swapped) {
 			expect(JSON.parse(row.decoded ?? "{}").locker).toBe("0x0");
 			expect(exclusion(row)).toEqual([

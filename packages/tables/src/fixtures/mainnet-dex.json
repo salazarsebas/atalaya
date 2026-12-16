@@ -1,6 +1,6 @@
 {
-	"source": "Recorded once from starknet-rpc.publicnode.com (spec 0.10.3) on mainnet. Each transaction keeps every event of the Ekubo Core (0x05dd3d2f...b4b) in it, as starknet_getEvents returned them, and in transfers every ERC20 Transfer event of the transaction whose sender or recipient is the Core (keys of length 3 or 1), as starknet_getEvents returned them; no other event is kept. Labels name what each was picked for: 'class <hash>' is the first Swapped emitted after the block in which the Core started running that class, one per class that emitted Swapped; the others are a swap through three pools by one locker, two swaps on one pool, a pool with an extension, a swap whose deltas are zero and negative zero, an exact output swap, and 'migration', the transaction of block 935991 in which the owner replaces the Core's class twice and a migration class emits two Swapped events that move nothing. Classes keep only their abi and contract_class_version; block headers only the fields parseBlockHeader reads.",
-	"methods": "starknet_getEvents of the Core with the Swapped key from the block after each class change to pick the class transactions; starknet_getEvents of the Core and of the Transfer key at each block, filtered by transaction hash; starknet_getClassHashAt of the Core at each block and the one before (equal for every transaction except the migration one, whose classAt entry is the class at its block, as the registry gives it); starknet_getClass of each class at block 19584376; starknet_getBlockWithTxHashes of each block; and starknet_call of decimals() of every pool token at block 19584376. The class changes come from starknet_getClassHashAt sampled every 500 blocks to block 1200000 and every 5000 after it to block 19584376, each change bisected to the block where the class at the block before differs, and each confirmed by a ClassHashReplaced event of the Core naming the new class in that block, from starknet_getEvents of the Core with the ClassHashReplaced key at the block.",
+	"source": "Recorded once from starknet-rpc.publicnode.com (spec 0.10.3) on mainnet. Each transaction keeps every event of the Ekubo Core (0x05dd3d2f...b4b) in it, as starknet_getEvents returned them, and in transfers every ERC20 Transfer event of the transaction whose sender or recipient is the Core (keys of length 3 or 1), as starknet_getEvents returned them; no other event is kept. Labels name what each was picked for: 'class <hash>' is the first Swapped emitted after the block in which the Core started running that class, one per class that emitted Swapped; the others are a swap through three pools by one locker, two swaps on one pool, a pool with an extension, a swap whose deltas are zero and negative zero, an exact output swap, and 'migration', the transaction of block 935991 in which the owner replaces the Core's class twice and a migration class emits two Swapped events that move nothing. migrationStateUpdate is constructed, not a recorded result: the starknet_getStateUpdate result of block 935991 reduced to its block hash, roots and the Core's entry of replaced_classes, with every other entry and list emptied, plus the Core's class at block 935990 to seed a registry with. Classes keep only their abi and contract_class_version; block headers only the fields parseBlockHeader reads.",
+	"methods": "starknet_getEvents of the Core with the Swapped key from the block after each class change to pick the class transactions; starknet_getEvents of the Core and of the Transfer key at each block, filtered by transaction hash; starknet_getClassHashAt of the Core at each block and the one before (equal for every transaction except the migration one, whose classAt entry is the class starknet_getClassHashAt returns at its block; the class registry instead finds the Core's class replaced in that block and gives its events no class, so this entry serves only a stub registry that pins the class); starknet_getStateUpdate of block 935991 for migrationStateUpdate; starknet_getClass of each class at block 19584376; starknet_getBlockWithTxHashes of each block; and starknet_call of decimals() of every pool token at block 19584376. The class changes come from starknet_getClassHashAt sampled every 500 blocks to block 1200000 and every 5000 after it to block 19584376, each change bisected to the block where the class at the block before differs, and each confirmed by a ClassHashReplaced event of the Core naming the new class in that block, from starknet_getEvents of the Core with the ClassHashReplaced key at the block.",
 	"core": "0x00000005dd3d2f4429af886cd1a3b08289dbcea99a294197e9eb43b0e0325b4b",
 	"classAt": [
 		{
@@ -2915,5 +2915,28 @@
 			],
 			"transfers": []
 		}
-	]
+	],
+	"migrationStateUpdate": {
+		"seed": {
+			"address": "0x5dd3d2f4429af886cd1a3b08289dbcea99a294197e9eb43b0e0325b4b",
+			"blockNumber": 935990,
+			"classHash": "0x4ebb580a954b912c1e758e9f8f4ea132692e9596479760da0a354ccea35692c"
+		},
+		"parentHash": "0x78e8354bf1e79ca76b9d4c0a610fac38e7754051ff782cb0a0136168d647827",
+		"stateUpdate": {
+			"block_hash": "0x66c12f9e5cebec76f177f70dff5612eda29f2e2842c30a79dd34aa7e23a07ca",
+			"old_root": "0x5140b0fb6551745a4c4a5b953d1c7e2d183262051f8054b516b5cf6691a1fc5",
+			"new_root": "0x774ce68176257676eee4cf22c1851f0e7b3b3966f0a546f3446c5dc79639b6e",
+			"state_diff": {
+				"deployed_contracts": [],
+				"replaced_classes": [
+					{
+						"contract_address": "0x5dd3d2f4429af886cd1a3b08289dbcea99a294197e9eb43b0e0325b4b",
+						"class_hash": "0x27ecc7248234ceab3de3c5c830cca29d56468d801023bc97337134f5c6e871b"
+					}
+				],
+				"storage_diffs": []
+			}
+		}
+	}
 }

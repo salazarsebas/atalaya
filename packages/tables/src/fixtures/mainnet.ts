@@ -251,9 +251,30 @@ export const dex = await json<{
 			data: string[];
 		}[];
 	}[];
+	migrationStateUpdate: {
+		seed: { address: string; blockNumber: number; classHash: string };
+		parentHash: string;
+		stateUpdate: unknown;
+	};
 }>("./mainnet-dex.json");
 
-/** Rows of every recorded Core event, in block and event order. */
+const dexCache = {
+	async get(classHash: string) {
+		const recorded = dex.classes[classHash];
+		if (recorded === undefined) throw new Error(`no class ${classHash}`);
+		return {
+			sierra_program: [],
+			contract_class_version: recorded.contract_class_version,
+			abi: recorded.abi,
+		};
+	},
+};
+
+/**
+ * Rows of every recorded Core event, in block and event order, decoded with the class `classAt`
+ * pins for each block. This stub stands in for the registry, which gives no class to the events of
+ * a block in which the Core replaced its class; see `dexMigrationRows`.
+ */
 export function dexRows(): Promise<EventRow[]> {
 	const classAt = new Map(
 		dex.classAt.map((entry) => [
@@ -273,16 +294,32 @@ export function dexRows(): Promise<EventRow[]> {
 				throw new Error(`${address} is not a proxy`);
 			},
 		},
-		cache: {
-			async get(classHash: string) {
-				const recorded = dex.classes[classHash];
-				if (recorded === undefined) throw new Error(`no class ${classHash}`);
-				return {
-					sierra_program: [],
-					contract_class_version: recorded.contract_class_version,
-					abi: recorded.abi,
-				};
-			},
-		},
+		cache: dexCache,
+	});
+}
+
+/**
+ * Rows of the recorded migration transaction of block 935991, decoded through the class registry:
+ * seeded with the Core's class at block 935990 and applied the constructed state update of block
+ * 935991, which holds the Core's recorded `replaced_classes` entry.
+ */
+export function dexMigrationRows(): Promise<EventRow[]> {
+	const { seed, parentHash, stateUpdate } = dex.migrationStateUpdate;
+	const registry = createClassRegistry({ fromBlock: seed.blockNumber + 1 });
+	registry.seed(seed.address, seed.classHash);
+	registry.apply(
+		seed.blockNumber + 1,
+		parseStateUpdate(stateUpdate),
+		parentHash,
+	);
+	const migration = dex.transactions.find((item) =>
+		item.labels.includes("migration"),
+	);
+	if (migration === undefined) throw new Error("no migration transaction");
+	return decodeEvents({
+		headers: dex.blocks.map(parseBlockHeader),
+		events: parseEmittedEvents({ events: migration.events }),
+		registry,
+		cache: dexCache,
 	});
 }
