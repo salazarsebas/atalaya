@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { parseAbi } from "./abi";
+import type { AbiType } from "./abi-type";
 import {
 	DecodeError,
 	decodeBool,
@@ -86,5 +88,72 @@ describe("strings", () => {
 
 	test("truncated ByteArray data throws", () => {
 		expect(() => decodeByteArray([2n, 1n])).toThrow(DecodeError);
+	});
+});
+
+interface RecordedCall {
+	classHash: string;
+	classFixture: string;
+	function: string;
+	result: string[];
+}
+
+const fixture = async <T>(name: string) =>
+	(await Bun.file(new URL(`./fixtures/${name}`, import.meta.url)).json()) as T;
+
+/**
+ * View call results recorded once from mainnet, each with its contract, block
+ * number, class hash and calldata. See `source` in the file.
+ */
+const calls = await fixture<{
+	shortString: RecordedCall;
+	byteArrayPendingWord: RecordedCall;
+	byteArrayFullWords: RecordedCall;
+}>("mainnet-strings.json");
+
+/** The output type the class active at the recorded block declares for the called function. */
+async function declaredOutput(call: RecordedCall): Promise<AbiType[]> {
+	const cls = await fixture<{ classHash: string; abi: string }>(
+		call.classFixture,
+	);
+	expect(cls.classHash).toBe(call.classHash);
+	const fn = parseAbi(cls.abi).functions.get(call.function);
+	if (fn?.kind !== "function" || fn.outputs === null) {
+		throw new Error(`${call.function} declares no outputs`);
+	}
+	return fn.outputs;
+}
+
+describe("strings recorded from mainnet", () => {
+	test("felt252 short string", async () => {
+		const call = calls.shortString;
+		expect(await declaredOutput(call)).toEqual([
+			{ kind: "primitive", name: "felt252" },
+		]);
+		expect(call.result.map((felt) => decodeShortString(toFelt(felt)))).toEqual([
+			"Spirit Stone",
+		]);
+	});
+
+	test("ByteArray with only a pending word", async () => {
+		const call = calls.byteArrayPendingWord;
+		expect(await declaredOutput(call)).toEqual([
+			{ kind: "primitive", name: "byte_array" },
+		]);
+		expect(decodeByteArray(call.result.map(toFelt))).toEqual({
+			value: "Starknet Token",
+			consumed: call.result.length,
+		});
+	});
+
+	test("ByteArray with full words and a pending word", async () => {
+		const call = calls.byteArrayFullWords;
+		expect(await declaredOutput(call)).toEqual([
+			{ kind: "primitive", name: "byte_array" },
+		]);
+		expect(decodeByteArray(call.result.map(toFelt))).toEqual({
+			value: "https://api.starknet.id/uri?id=704717069676",
+			consumed: call.result.length,
+		});
 	});
 });
