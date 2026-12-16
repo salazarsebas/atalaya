@@ -323,3 +323,122 @@ export function dexMigrationRows(): Promise<EventRow[]> {
 		cache: dexCache,
 	});
 }
+
+/**
+ * Recorded mainnet data of the Uniswap V2 style pairs, see `source` and `methods` in the file:
+ * swap transactions of JediSwap V1, 10KSwap, Nostra and StarkDefi pairs, each labelled, with the
+ * events of their pairs, the ERC20 `Transfer`s to or from them, and the factory events of the
+ * transactions that created them.
+ */
+export const dexPairs = await json<{
+	factories: Record<string, string>;
+	classAt: { address: string; blockNumber: number; classHash: string }[];
+	implementationAt: {
+		address: string;
+		blockNumber: number;
+		implementation: string;
+	}[];
+	classes: Record<string, Record<string, unknown>>;
+	blocks: unknown[];
+	decimals: { address: string; blockNumber: number; decimals: number }[];
+	creations: {
+		blockNumber: number;
+		transactionHash: string;
+		events: unknown[];
+	}[];
+	transactions: {
+		labels: string[];
+		blockNumber: number;
+		transactionHash: string;
+		events: unknown[];
+		transfers: { from_address: string; keys: string[]; data: string[] }[];
+	}[];
+	jediRegistry: {
+		seed: {
+			address: string;
+			blockNumber: number;
+			classHash: string;
+			implementationSlot: string;
+			implementation: string;
+		};
+		parentHash: string;
+		stateUpdate: unknown;
+	};
+}>("./mainnet-dex-pairs.json");
+
+/** Sierra classes as the RPC serves them, with an empty program; Cairo 0 classes as recorded. */
+const dexPairsCache = {
+	async get(classHash: string) {
+		const recorded = dexPairs.classes[`0x${BigInt(classHash).toString(16)}`];
+		if (recorded === undefined) throw new Error(`no class ${classHash}`);
+		return "contract_class_version" in recorded
+			? { sierra_program: [], ...recorded }
+			: recorded;
+	},
+};
+
+const atBlock = <T>(
+	entries: ({ address: string; blockNumber: number } & T)[],
+) =>
+	new Map(
+		entries.map((entry) => [
+			`${BigInt(entry.address)}@${entry.blockNumber}`,
+			entry,
+		]),
+	);
+
+/**
+ * Rows of every recorded creation and pair event, creations first, decoded with the class
+ * `classAt` pins for each contract and block and, for the Cairo 0 proxies of JediSwap, the
+ * implementation `implementationAt` pins. Like the registry, this stub returns the proxy class
+ * for the event and the implementation for `implementationForEvent`, so `decodeEvents` finds the
+ * proxy's layout in its program and decodes with the implementation.
+ */
+export function dexPairRows(): Promise<EventRow[]> {
+	const classAt = atBlock(dexPairs.classAt);
+	const implementationAt = atBlock(dexPairs.implementationAt);
+	return decodeEvents({
+		headers: dexPairs.blocks.map(parseBlockHeader),
+		events: [...dexPairs.creations, ...dexPairs.transactions].flatMap(
+			(transaction) => parseEmittedEvents({ events: transaction.events }),
+		),
+		registry: {
+			classHashForEvent: (address, blockNumber) =>
+				classAt.get(`${BigInt(address)}@${blockNumber}`)?.classHash,
+			implementationForEvent: (address, blockNumber) =>
+				implementationAt.get(`${BigInt(address)}@${blockNumber}`)
+					?.implementation,
+		},
+		cache: dexPairsCache,
+	});
+}
+
+/**
+ * Rows of the recorded JediSwap transaction labelled `single`, decoded through the class
+ * registry: seeded at block 19574571 with the pair's proxy class and implementation slot, and
+ * applied the constructed state update of block 19574572, so the implementation comes from the
+ * slot as in the pipeline.
+ */
+export function dexPairRegistryRows(): Promise<EventRow[]> {
+	const { seed, parentHash, stateUpdate } = dexPairs.jediRegistry;
+	const registry = createClassRegistry({ fromBlock: seed.blockNumber + 1 });
+	registry.seed(seed.address, seed.classHash, {
+		[seed.implementationSlot]: seed.implementation,
+	});
+	registry.apply(
+		seed.blockNumber + 1,
+		parseStateUpdate(stateUpdate),
+		parentHash,
+	);
+	const single = dexPairs.transactions.find(
+		(item) =>
+			item.labels.includes("jediswap_v1") && item.labels.includes("single"),
+	);
+	if (single === undefined) throw new Error("no single JediSwap transaction");
+	return decodeEvents({
+		headers: dexPairs.blocks.map(parseBlockHeader),
+		events: parseEmittedEvents({ events: single.events }),
+		registry,
+		cache: dexPairsCache,
+	});
+}
