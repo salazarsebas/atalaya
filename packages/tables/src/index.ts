@@ -1,3 +1,13 @@
+export { adjustAmount, TableError } from "./shared";
+export type {
+	ExcludedStakingEvent,
+	StakingAction,
+	StakingActivities,
+	StakingActivity,
+	StakingActivityOptions,
+	StakingExclusionReason,
+} from "./staking";
+export { stakingActivity } from "./staking";
 export type {
 	ExcludedTransfer,
 	ExclusionReason,
@@ -5,4 +15,4 @@ export type {
 	TokenTransfers,
 	TokenTransfersOptions,
 } from "./transfers";
-export { adjustAmount, TableError, tokenTransfers } from "./transfers";
+export { tokenTransfers } from "./transfers";
