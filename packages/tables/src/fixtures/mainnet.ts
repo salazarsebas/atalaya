@@ -174,3 +174,57 @@ function sierraRows(fixture: SierraFixture): Promise<EventRow[]> {
 
 export const identitySierraRows = () => sierraRows(identitySierra);
 export const lordsRows = () => sierraRows(lords);
+
+/**
+ * Recorded mainnet staking data, see `source` and `methods` in the file: transactions of the
+ * staking contract and its pools, each labelled with the actions it was picked for, the
+ * `NewDelegationPool` of every pool they touch, the six staking and pool classes, and
+ * `decimals()` of STRK and the BTC tokens.
+ */
+export const staking = await json<{
+	stakingContract: string;
+	classAt: { address: string; blockNumber: number; classHash: string }[];
+	classes: Record<string, { contract_class_version: string; abi: string }>;
+	blocks: unknown[];
+	decimals: { address: string; blockNumber: number; decimals: number }[];
+	transactions: {
+		labels: string[];
+		blockNumber: number;
+		transactionHash: string;
+		events: unknown[];
+	}[];
+}>("./mainnet-staking.json");
+
+/** Rows of every recorded staking transaction, in block and event order. */
+export function stakingRows(): Promise<EventRow[]> {
+	const classAt = new Map(
+		staking.classAt.map((entry) => [
+			`${BigInt(entry.address)}@${entry.blockNumber}`,
+			entry.classHash,
+		]),
+	);
+	return decodeEvents({
+		headers: staking.blocks.map(parseBlockHeader),
+		events: staking.transactions.flatMap((transaction) =>
+			parseEmittedEvents({ events: transaction.events }),
+		),
+		registry: {
+			classHashForEvent: (address, blockNumber) =>
+				classAt.get(`${BigInt(address)}@${blockNumber}`),
+			implementationForEvent: (address) => {
+				throw new Error(`${address} is not a proxy`);
+			},
+		},
+		cache: {
+			async get(classHash: string) {
+				const recorded = staking.classes[classHash];
+				if (recorded === undefined) throw new Error(`no class ${classHash}`);
+				return {
+					sierra_program: [],
+					contract_class_version: recorded.contract_class_version,
+					abi: recorded.abi,
+				};
+			},
+		},
+	});
+}
