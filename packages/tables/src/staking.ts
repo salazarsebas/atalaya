@@ -288,6 +288,14 @@ const INTEGERS: Record<string, readonly string[]> = {
 	PoolMemberRewardClaimed: ["pool_member", "amount"],
 };
 
+/** The balance change each primary event is followed by, at the next event index. */
+const PARTNERS: Record<string, readonly string[]> = {
+	NewStaker: ["StakeBalanceChanged", "StakeOwnBalanceChanged"],
+	StakerExitIntent: ["StakeBalanceChanged", "StakeOwnBalanceChanged"],
+	NewPoolMember: ["PoolMemberBalanceChanged"],
+	PoolMemberExitIntent: ["PoolMemberBalanceChanged"],
+};
+
 const SELECTORS = new Map(
 	[...Object.keys(STAKING_EVENTS), ...Object.keys(POOL_EVENTS)].map(
 		(name) => [selector(name), name] as const,
@@ -367,7 +375,8 @@ function readValues(
  * Balance changes carry no action of their own. The protocol emits one right after `NewStaker`,
  * `StakerExitIntent`, `NewPoolMember` and `PoolMemberExitIntent`, at the next event index of the
  * same transaction and contract; that one is consumed by the event before it, which must have
- * it, or it is `inconsistent_event`. A switch moves a pending exit into the destination pool
+ * it, or it is `inconsistent_event`. When the pair does not agree, both are `inconsistent_event`:
+ * an inconsistent pair never yields a row. A switch moves a pending exit into the destination pool
  * before the source pool emits `SwitchDelegationPool`: the destination's balance rise of the same
  * member by the same amount earlier in the transaction, and the `NewPoolMember` before it when
  * the member is new there, are consumed by the switch. A rise of own stake or of a member left
@@ -383,8 +392,9 @@ function readValues(
  * which move nothing the exit or switch rows do not already show; and address, commission,
  * configuration, token and upgrade events.
  *
- * The input must hold whole transactions, and the staking contract's `NewDelegationPool` rows
- * from block 926121 up to the last block of the input: pools are known only from them.
+ * The input must hold every staking and pool event of whole transactions for the blocks
+ * processed, plus, for earlier blocks from 926121 on, the staking contract's `NewDelegationPool`
+ * rows alone: pools are known only from them.
  * Decimals come only from `options.decimals`, never from a guess.
  */
 export function stakingActivity(
@@ -491,14 +501,14 @@ export function stakingActivity(
 		byTransaction.set(felt(transactionHash), transaction);
 	}
 	/** The event a primary emits right after itself, in its transaction and contract. */
-	const next = (parsed: Parsed, names: readonly string[]) => {
+	const next = (parsed: Parsed) => {
 		const found = parsedAt.get(
 			rowKey(parsed.row.transactionHash, parsed.row.eventIndex + 1),
 		);
 		return found !== undefined &&
 			found.contract === parsed.contract &&
 			found.version === parsed.version &&
-			names.includes(found.name)
+			PARTNERS[parsed.name]?.includes(found.name)
 			? found
 			: undefined;
 	};
@@ -555,10 +565,7 @@ export function stakingActivity(
 			case "NewDelegationPool":
 				return null;
 			case "NewStaker": {
-				const echo = next(parsed, [
-					"StakeBalanceChanged",
-					"StakeOwnBalanceChanged",
-				]);
+				const echo = next(parsed);
 				if (
 					echo === undefined ||
 					echo.values.staker_address !== values.staker_address ||
@@ -571,10 +578,7 @@ export function stakingActivity(
 				return { action: "stake", amount: values.self_stake as bigint };
 			}
 			case "StakerExitIntent": {
-				const echo = next(parsed, [
-					"StakeBalanceChanged",
-					"StakeOwnBalanceChanged",
-				]);
+				const echo = next(parsed);
 				if (
 					echo === undefined ||
 					echo.values.staker_address !== values.staker_address ||
@@ -599,7 +603,7 @@ export function stakingActivity(
 				return { action: "claim_rewards", amount: values.amount as bigint };
 			case "NewPoolMember":
 			case "PoolMemberExitIntent": {
-				const echo = next(parsed, ["PoolMemberBalanceChanged"]);
+				const echo = next(parsed);
 				if (
 					echo === undefined ||
 					echo.values.pool_member !== values.pool_member
@@ -660,19 +664,23 @@ export function stakingActivity(
 		};
 	};
 
-	const primaries = new Set([
-		"NewStaker",
-		"StakerExitIntent",
-		"NewPoolMember",
-		"PoolMemberExitIntent",
-	]);
 	const activities = new Map<Parsed, Activity>();
 	for (const pass of [true, false]) {
 		for (const parsed of parsedAt.values()) {
-			if (primaries.has(parsed.name) !== pass || consumed.has(parsed)) continue;
+			const primary = Object.hasOwn(PARTNERS, parsed.name);
+			if (primary !== pass || consumed.has(parsed)) continue;
 			const result = classify(parsed);
 			if (typeof result === "string") {
 				exclude(parsed.row, "inconsistent_event", result);
+				const partner = primary ? next(parsed) : undefined;
+				if (partner !== undefined && !consumed.has(partner)) {
+					consumed.add(partner);
+					exclude(
+						partner.row,
+						"inconsistent_event",
+						`follows ${parsed.name} at event ${parsed.row.eventIndex}, which is inconsistent`,
+					);
+				}
 			} else if (result !== null) {
 				activities.set(parsed, result);
 			}

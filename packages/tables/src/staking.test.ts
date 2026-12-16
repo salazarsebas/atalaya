@@ -403,16 +403,65 @@ describe("pairing", () => {
 		]);
 	});
 
-	test("NewPoolMember must name its pool's staker", () => {
+	/** Both rows of a pair whose primary was tampered with, and no activity from them. */
+	function bothExcluded(
+		label: string,
+		primaryName: string,
+		fields: Record<string, string>,
+	) {
+		const pairHash = transaction(label);
+		const primary = find(pairHash, primaryName);
+		const changed = input(pairHash).map((row) =>
+			row === primary ? patch(row, fields) : row,
+		);
+		const { activity, excluded } = stakingActivity(changed);
+		expect(activity).toEqual([]);
+		expect(excluded).toEqual([
+			expect.objectContaining({
+				eventIndex: primary.eventIndex,
+				reason: "inconsistent_event",
+			}),
+			expect.objectContaining({
+				eventIndex: primary.eventIndex + 1,
+				reason: "inconsistent_event",
+				detail: `follows ${primaryName} at event ${primary.eventIndex}, which is inconsistent`,
+			}),
+		]);
+	}
+
+	test("NewStaker with another self_stake excludes its balance change too, no increase (V2)", () => {
+		bothExcluded("v2 stake", "NewStaker", { self_stake: "0x1" });
+	});
+
+	test("NewPoolMember naming another staker excludes its balance change too, no add (WBTC)", () => {
+		bothExcluded("btc8 enter", "NewPoolMember", { staker_address: "0x1" });
+	});
+
+	test("NewPoolMember with another amount excludes its balance change too, no add (WBTC)", () => {
+		bothExcluded("btc8 enter", "NewPoolMember", { amount: "0x1" });
+	});
+
+	test("a balance change at the next index from another contract does not pair", () => {
 		const enterHash = transaction("btc8 enter");
 		const member = find(enterHash, "NewPoolMember");
+		const rise = find(enterHash, "PoolMemberBalanceChanged");
+		expect(rise.eventIndex).toBe(member.eventIndex + 1);
 		const changed = input(enterHash).map((row) =>
-			row === member ? patch(row, { staker_address: "0x1" }) : row,
+			row === rise ? { ...row, contractAddress: TBTC_POOL } : row,
 		);
-		expect(stakingActivity(changed).excluded).toEqual([
+		const { activity, excluded } = stakingActivity(changed);
+		expect(excluded).toEqual([
 			expect.objectContaining({
 				eventIndex: member.eventIndex,
 				reason: "inconsistent_event",
+				detail: "NewPoolMember is not followed by the member's balance change",
+			}),
+		]);
+		expect(activity).toEqual([
+			expect.objectContaining({
+				eventIndex: rise.eventIndex,
+				action: "add_to_pool",
+				pool: TBTC_POOL,
 			}),
 		]);
 	});
