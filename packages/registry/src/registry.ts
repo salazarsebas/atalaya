@@ -7,6 +7,23 @@ export class RegistryError extends Error {
 	override name = "RegistryError";
 }
 
+/**
+ * Thrown when a block does not extend the applied chain: its parent hash differs from the hash of
+ * the head, or its `old_root` from the head's `new_root`. The chain was reorganized, so the
+ * registry has to `rewind` to the common ancestor (see `findCommonAncestor`) before the block of
+ * the new chain can be applied.
+ */
+export class ReorgError extends RegistryError {
+	override name = "ReorgError";
+
+	constructor(
+		readonly blockNumber: number,
+		message: string,
+	) {
+		super(message);
+	}
+}
+
 /** Thrown when a lookup falls outside what the registry has seen, so the answer would be a guess. */
 export class UnknownClassError extends RegistryError {
 	override name = "UnknownClassError";
@@ -67,14 +84,26 @@ export interface RegistryHead {
 	newRoot: string;
 }
 
+/** An applied block that a reorg can still remove, and what it changed. */
+interface BlockRecord {
+	head: RegistryHead;
+	hash: bigint;
+	root: bigint;
+	addresses: bigint[];
+	slots: [bigint, bigint][];
+}
+
 export interface ClassRegistry {
-	/** The last applied block, or undefined before the first `apply`. */
+	/** The last applied block, or undefined while no block is applied. */
 	readonly head: RegistryHead | undefined;
+	/** The block passed to the last `finalize`, or undefined before the first one. */
+	readonly finalized: number | undefined;
 	/**
 	 * Records the class of a contract deployed before `fromBlock`, read with `starknet_getClassHashAt`
 	 * at `fromBlock - 1`, and the values of its proxy implementation slots (`PROXY_SLOTS`) read with
 	 * `starknet_getStorageAt` at `fromBlock - 1`, keyed by storage key. A slot that is not seeded
-	 * cannot be resolved until the block after its first write. Only allowed before the first `apply`.
+	 * cannot be resolved until the block after its first write. Only allowed while no block is
+	 * applied: before the first `apply`, or after a `rewind` to `fromBlock - 1`.
 	 */
 	seed(
 		address: string,
@@ -82,10 +111,34 @@ export interface ClassRegistry {
 		proxySlots?: Readonly<Record<string, string>>,
 	): void;
 	/**
-	 * Applies the state update of block `blockNumber`. Blocks must be applied in order from
-	 * `fromBlock`, and each `old_root` must equal the previous `new_root`. Nothing changes if it throws.
+	 * Applies the state update of block `blockNumber`, whose header has `parent_hash`
+	 * `parentHash` (a state update has none). Blocks must be applied in order from `fromBlock`.
+	 * Throws `ReorgError` when the block does not extend the head: `parentHash` must equal the
+	 * hash of the head and `old_root` its `new_root`. Both are checked, because a state root does
+	 * not commit to the block: two blocks with the same state diff, or with empty ones, chain their
+	 * roots alike. The first block applied is checked against nothing. Nothing changes if it throws.
 	 */
-	apply(blockNumber: number, update: StateUpdate): void;
+	apply(blockNumber: number, update: StateUpdate, parentHash: string): void;
+	/**
+	 * The hash and roots of applied block `blockNumber`, as long as a reorg can still remove it:
+	 * from the last `finalize` (or `fromBlock`) to the head. Undefined outside that window.
+	 */
+	block(blockNumber: number): RegistryHead | undefined;
+	/**
+	 * Marks the blocks up to `blockNumber` as `ACCEPTED_ON_L1`, which no reorg removes, and forgets
+	 * the records of the blocks before it. Pass the block of the `l1_accepted` tag, the same height
+	 * given to `promoteToL1` in `@atalaya/storage`. `blockNumber` must be applied and must not be
+	 * below a previous `finalize`.
+	 */
+	finalize(blockNumber: number): void;
+	/**
+	 * Undoes every block after `blockNumber`, the common ancestor of a reorg: class changes and
+	 * proxy slot writes of those blocks are dropped, and the head becomes block `blockNumber`.
+	 * Seeds are kept, so after a rewind to `fromBlock - 1` the registry is the fresh registry of the
+	 * same seeds, and `apply` then behaves as on that fresh registry. Refuses a block below the last
+	 * `finalize` (or below `fromBlock - 1`) or above the head, with nothing changed.
+	 */
+	rewind(blockNumber: number): void;
 	/**
 	 * The class of `address` at the end of block `blockNumber`, as `starknet_getClassHashAt` returns
 	 * it, or undefined if the contract is not deployed by then.
@@ -161,11 +214,13 @@ export function createClassRegistry(
 	}
 	const history = new Map<bigint, Change[]>();
 	const slots = new Map<bigint, Map<bigint, Change[]>>();
-	let head: RegistryHead | undefined;
-	let headRoot: bigint | undefined;
+	/** The applied blocks from the last `finalize` (or `fromBlock`) to the head, in order. */
+	let blocks: BlockRecord[] = [];
+	let finalized: number | undefined;
+	const top = () => blocks.at(-1);
 
 	function changesAt(address: bigint, blockNumber: number) {
-		const last = head?.blockNumber ?? fromBlock - 1;
+		const last = top()?.head.blockNumber ?? fromBlock - 1;
 		if (blockNumber < fromBlock || blockNumber > last) {
 			throw new UnknownClassError(
 				`block ${blockNumber} is outside the applied range ${fromBlock}..${last}`,
@@ -214,12 +269,18 @@ export function createClassRegistry(
 
 	const registry: ClassRegistry = {
 		get head() {
-			return head;
+			return top()?.head;
+		},
+
+		get finalized() {
+			return finalized;
 		},
 
 		seed(address, classHash, proxySlots = {}) {
-			if (head !== undefined) {
-				throw new RegistryError("seed is only allowed before the first apply");
+			if (blocks.length > 0) {
+				throw new RegistryError(
+					"seed is only allowed while no block is applied",
+				);
 			}
 			if (fromBlock === 0) {
 				throw new RegistryError("nothing to seed before block 0");
@@ -253,16 +314,25 @@ export function createClassRegistry(
 			if (seeded.size > 0) slots.set(key, seeded);
 		},
 
-		apply(blockNumber, update) {
-			const expected = (head?.blockNumber ?? fromBlock - 1) + 1;
+		apply(blockNumber, update, parentHash) {
+			const previous = top();
+			const expected = (previous?.head.blockNumber ?? fromBlock - 1) + 1;
 			if (blockNumber !== expected) {
 				throw new RegistryError(
 					`expected block ${expected}, got block ${blockNumber}`,
 				);
 			}
-			if (headRoot !== undefined && update.oldRoot !== headRoot) {
-				throw new RegistryError(
-					`block ${blockNumber} has old_root ${hex(update.oldRoot)}, but block ${blockNumber - 1} has new_root ${hex(headRoot)}`,
+			const parent = toFelt(parentHash);
+			if (previous !== undefined && parent !== previous.hash) {
+				throw new ReorgError(
+					blockNumber,
+					`block ${blockNumber} has parent_hash ${hex(parent)}, but block ${blockNumber - 1} has hash ${hex(previous.hash)}`,
+				);
+			}
+			if (previous !== undefined && update.oldRoot !== previous.root) {
+				throw new ReorgError(
+					blockNumber,
+					`block ${blockNumber} has old_root ${hex(update.oldRoot)}, but block ${blockNumber - 1} has new_root ${hex(previous.root)}`,
 				);
 			}
 			const pending = new Map<bigint, Change[]>();
@@ -318,12 +388,87 @@ export function createClassRegistry(
 			for (const [address, written] of pendingSlots) {
 				slots.set(address, written);
 			}
-			head = {
-				blockNumber,
-				blockHash: hex(update.blockHash),
-				newRoot: hex(update.newRoot),
-			};
-			headRoot = update.newRoot;
+			blocks.push({
+				head: {
+					blockNumber,
+					blockHash: hex(update.blockHash),
+					newRoot: hex(update.newRoot),
+				},
+				hash: update.blockHash,
+				root: update.newRoot,
+				addresses: [...pending.keys()],
+				slots: update.proxySlotWrites.map(({ address, key }) => [address, key]),
+			});
+		},
+
+		block(blockNumber) {
+			const first = blocks[0]?.head.blockNumber ?? 0;
+			return blocks[blockNumber - first]?.head;
+		},
+
+		finalize(blockNumber) {
+			const last = top()?.head.blockNumber;
+			if (
+				!Number.isSafeInteger(blockNumber) ||
+				last === undefined ||
+				blockNumber < fromBlock ||
+				blockNumber > last
+			) {
+				throw new RegistryError(
+					`cannot finalize block ${blockNumber}: it is not applied`,
+				);
+			}
+			if (finalized !== undefined && blockNumber < finalized) {
+				throw new RegistryError(
+					`cannot finalize block ${blockNumber}: block ${finalized} is already finalized`,
+				);
+			}
+			blocks = blocks.filter(({ head }) => head.blockNumber >= blockNumber);
+			finalized = blockNumber;
+		},
+
+		rewind(blockNumber) {
+			const lowest = finalized ?? fromBlock - 1;
+			const last = top()?.head.blockNumber ?? fromBlock - 1;
+			if (
+				!Number.isSafeInteger(blockNumber) ||
+				blockNumber < lowest ||
+				blockNumber > last
+			) {
+				throw new RegistryError(
+					`cannot rewind to block ${blockNumber}: only blocks ${lowest}..${last} can be rewound to`,
+				);
+			}
+			const removed = blocks.filter(
+				({ head }) => head.blockNumber > blockNumber,
+			);
+			blocks = blocks.slice(0, blocks.length - removed.length);
+			const kept = (change: Change) =>
+				change.kind === "seeded" || change.blockNumber <= blockNumber;
+			for (const address of new Set(removed.flatMap((b) => b.addresses))) {
+				const changes = (history.get(address) ?? []).filter(kept);
+				if (changes.length > 0) {
+					history.set(address, changes);
+				} else {
+					history.delete(address);
+				}
+			}
+			for (const [address, key] of removed.flatMap((b) => b.slots)) {
+				const written = slots.get(address);
+				if (written === undefined) continue;
+				const writes = (written.get(key) ?? []).filter(kept);
+				const rewound = new Map(written);
+				if (writes.length > 0) {
+					rewound.set(key, writes);
+				} else {
+					rewound.delete(key);
+				}
+				if (rewound.size > 0) {
+					slots.set(address, rewound);
+				} else {
+					slots.delete(address);
+				}
+			}
 		},
 
 		classHashAt(address, blockNumber) {
@@ -390,4 +535,38 @@ export function createClassRegistry(
 		},
 	};
 	return registry;
+}
+
+/**
+ * The common ancestor of the applied chain and the chain a node serves now: the highest applied
+ * block whose hash `hashOf` returns, from the head down. `hashOf` gives the hash of a block on the
+ * node's chain, or undefined when the node has no block at that height (its chain is shorter).
+ *
+ * Throws `ReorgError` when no block of the window `block` keeps matches: the reorg would reach
+ * below the last `finalize`, which `ACCEPTED_ON_L1` rules out, or below the first applied block,
+ * whose seeds were read from a chain that no longer exists.
+ */
+export async function findCommonAncestor(
+	registry: Pick<ClassRegistry, "head" | "block">,
+	hashOf: (blockNumber: number) => Promise<string | undefined>,
+): Promise<number> {
+	const head = registry.head;
+	if (head === undefined) {
+		throw new RegistryError("no block is applied");
+	}
+	let blockNumber = head.blockNumber;
+	for (
+		let applied = registry.block(blockNumber);
+		applied !== undefined;
+		applied = registry.block(--blockNumber)
+	) {
+		const hash = await hashOf(blockNumber);
+		if (hash !== undefined && toFelt(hash) === toFelt(applied.blockHash)) {
+			return blockNumber;
+		}
+	}
+	throw new ReorgError(
+		blockNumber + 1,
+		`no applied block from ${blockNumber + 1} to ${head.blockNumber} is on the chain`,
+	);
 }

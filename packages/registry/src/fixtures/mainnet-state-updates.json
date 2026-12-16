@@ -1,5 +1,5 @@
 {
-	"source": "starknet_getStateUpdate and starknet_getClassHashAt on mainnet, recorded once from starknet-rpc.publicnode.com (spec 0.10.3)",
+	"source": "starknet_getStateUpdate and starknet_getClassHashAt on mainnet, recorded once from starknet-rpc.publicnode.com (spec 0.10.3). parentHashes: the parent_hash of each block, from starknet_getBlockWithTxHashes (spec 0.10.3)",
 	"strkUpgrade": {
 		"address": "0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d",
 		"upgradeBlock": 8987785,
@@ -13,6 +13,12 @@
 			"8987785": "0x2e77ee61d4df3d988ee1f42ea5442e913862cc82c2584d212ecda76666498fc",
 			"8987786": "0x2e77ee61d4df3d988ee1f42ea5442e913862cc82c2584d212ecda76666498fc"
 		}
+	},
+	"parentHashes": {
+		"0": "0x0",
+		"8987784": "0x2b231df296fb410f8b0f140504c21ea9f8fb84bcdf0731305b8245a4b47beef",
+		"8987785": "0x6307714ce0cc81818828c867681f3c1f5c6d331ea3b0b9414693500b31f5883",
+		"8987786": "0x6a5a59a7550fe4fe5b5b0b17eb8091f4a3ceda283f61a8327b771ec235c1f51"
 	},
 	"stateUpdates": {
 		"0": {

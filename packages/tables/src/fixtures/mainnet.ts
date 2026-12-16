@@ -67,6 +67,7 @@ const block60000 = (
 				classHashAt: Record<string, string>;
 				storageAt: Record<string, Record<string, string>>;
 			};
+			parentHash: string;
 			stateUpdate: unknown;
 		};
 	}>("../../../registry/src/fixtures/mainnet-proxies.json")
@@ -129,7 +130,11 @@ export async function block60000Rows(
 	registry.seed(identityCairo0.address, identityCairo0.classHash, {
 		[identityCairo0.implementationSlot]: identityImplementation,
 	});
-	registry.apply(60000, parseStateUpdate(block60000.stateUpdate));
+	registry.apply(
+		60000,
+		parseStateUpdate(block60000.stateUpdate),
+		block60000.parentHash,
+	);
 	return decodeEvents({
 		headers: [cairo0Header],
 		events: [...cairo0Events, ...identityCairo0Events],

@@ -173,6 +173,29 @@ WHERE date = DATE '2023-05-21'
 
 The plan reads `Scanning Files: 1/N`, where N is the number of files in the dataset, and lists the single file it read: neither the ETH file of the same date nor a DAI file of another date is opened.
 
+## Finality and reorgs
+
+Only closed blocks are stored. A block reaches the dataset as `ACCEPTED_ON_L2`, finalized by the Starknet consensus, and becomes `ACCEPTED_ON_L1` once the state on L1 reaches its height. `PRE_CONFIRMED` data is never stored: it is the block the proposer is still building, it has no block hash to chain or rewind it by, and its content can change until the block closes. `parseBlockHeader` and `parseEmittedEvents` reject it.
+
+An `ACCEPTED_ON_L2` block can still be replaced by a reorg; an `ACCEPTED_ON_L1` block cannot. Because L1 acceptance covers every block up to a height, one number records the finality of every stored block: `promoteToL1(directory, block)` writes it to `data/finality.json` as `{"accepted_on_l1": block}`. Every stored block up to it is `ACCEPTED_ON_L1`, every later one is `ACCEPTED_ON_L2`. Promotion rewrites no Parquet file, and it never moves back. Pass the block of the `l1_accepted` tag, and the same height to `finalize` of the class registry: each one refuses to rewind below its own record.
+
+The queries above read every stored block, `ACCEPTED_ON_L2` included. To keep only the rows of `ACCEPTED_ON_L1` blocks, filter on the recorded block:
+
+<!-- query: finality -->
+```sql
+SELECT block_number, count(*) AS events
+FROM events
+WHERE block_number <= (SELECT accepted_on_l1 FROM read_json('data/finality.json'))
+GROUP BY block_number
+ORDER BY block_number;
+```
+
+The file exists only after the first `promoteToL1`; before it, no block is known to be final and this query fails with `No files found that match the pattern "data/finality.json"`. Run `promoteToL1` first.
+
+After a reorg, `rewindEvents(directory, ancestor)` removes the rows of every block after the common ancestor from every partition, including partitions the blocks of the new chain do not touch, and then the new blocks are written with `writeEvents`. A file whose range straddles the ancestor is rewritten as `<fromBlock>-<ancestor>.parquet`. If a rewind fails between writing that file and deleting the old one, both are in place and queries count the rows they share twice until `rewindEvents` runs again; `writeEvents` refuses to write into such a partition meanwhile. `rewindEvents` refuses an ancestor below `accepted_on_l1`.
+
+The browser example below reads the Parquet files only, not `finality.json`.
+
 ## Querying the dataset in the browser
 
 [`examples/browser.html`](examples/browser.html) runs DuckDB-WASM in the browser, reads the Parquet files over HTTP and prints the result rows, the pruning line of the plan and any error on the page. Serve it together with a dataset:

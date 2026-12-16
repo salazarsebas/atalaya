@@ -83,6 +83,7 @@ const block60000 = (
 				classHashAt: Record<string, string>;
 				storageAt: Record<string, Record<string, string>>;
 			};
+			parentHash: string;
 			stateUpdate: unknown;
 		};
 	}>("../../../registry/src/fixtures/mainnet-proxies.json")
@@ -96,6 +97,7 @@ const registryFixture = await json<{
 		newClassHash: string;
 		classHashAt: Record<string, string>;
 	};
+	parentHashes: Record<string, string>;
 	stateUpdates: Record<string, unknown>;
 }>("../../../registry/src/fixtures/mainnet-state-updates.json");
 
@@ -161,6 +163,7 @@ export function strkRegistry() {
 		registry.apply(
 			block,
 			parseStateUpdate(registryFixture.stateUpdates[String(block)]),
+			registryFixture.parentHashes[String(block)] as string,
 		);
 	}
 	return registry;
@@ -200,6 +203,10 @@ export function cairo0Registry() {
 	)) {
 		registry.seed(address, classHash, block60000.seeds.storageAt[address]);
 	}
-	registry.apply(60000, parseStateUpdate(block60000.stateUpdate));
+	registry.apply(
+		60000,
+		parseStateUpdate(block60000.stateUpdate),
+		block60000.parentHash,
+	);
 	return registry;
 }

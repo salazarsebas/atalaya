@@ -95,15 +95,51 @@ describe("parseBlockHeader", () => {
 			blockNumber: 8987785,
 			blockHash:
 				"0x6a5a59a7550fe4fe5b5b0b17eb8091f4a3ceda283f61a8327b771ec235c1f51",
+			parentHash:
+				"0x6307714ce0cc81818828c867681f3c1f5c6d331ea3b0b9414693500b31f5883",
 			timestamp: 1776703078,
+			status: "ACCEPTED_ON_L1",
 		});
 	});
 
+	test("reads an ACCEPTED_ON_L2 block", () => {
+		expect(
+			parseBlockHeader({
+				...(strk.blocks["8987785"] as object),
+				status: "ACCEPTED_ON_L2",
+			}).status,
+		).toBe("ACCEPTED_ON_L2");
+	});
+
 	test("rejects a pre-confirmed block", () => {
-		const { block_hash: _hash, ...pending } = strk.blocks["8987785"] as Record<
+		const {
+			block_hash: _hash,
+			parent_hash: _parent,
+			new_root: _root,
+			...header
+		} = strk.blocks["8987785"] as Record<string, unknown>;
+		const preConfirmed = { ...header, status: "PRE_CONFIRMED" };
+		expect(() => parseBlockHeader(preConfirmed)).toThrow(
+			"block has status PRE_CONFIRMED, not ACCEPTED_ON_L2 or ACCEPTED_ON_L1",
+		);
+		expect(() =>
+			parseBlockHeader({ ...preConfirmed, status: "ACCEPTED_ON_L2" }),
+		).toThrow("block has no block_hash");
+	});
+
+	test("rejects a block without a parent_hash or a status", () => {
+		const { parent_hash: _parent, ...noParent } = strk.blocks[
+			"8987785"
+		] as Record<string, unknown>;
+		expect(() => parseBlockHeader(noParent)).toThrow(
+			"block has no parent_hash",
+		);
+		const { status: _status, ...noStatus } = strk.blocks["8987785"] as Record<
 			string,
 			unknown
 		>;
-		expect(() => parseBlockHeader(pending)).toThrow("block has no block_hash");
+		expect(() => parseBlockHeader(noStatus)).toThrow(
+			"block has status undefined",
+		);
 	});
 });

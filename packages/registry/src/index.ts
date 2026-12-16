@@ -7,7 +7,9 @@ export {
 	AmbiguousClassError,
 	AmbiguousImplementationError,
 	createClassRegistry,
+	findCommonAncestor,
 	RegistryError,
+	ReorgError,
 	UnknownClassError,
 } from "./registry";
 export type { ClassBinding, StateUpdate, StorageWrite } from "./state-update";

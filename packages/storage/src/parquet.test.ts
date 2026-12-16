@@ -6,11 +6,19 @@ import {
 	expect,
 	test,
 } from "bun:test";
-import { mkdtemp, readdir, rm } from "node:fs/promises";
+import {
+	mkdir,
+	mkdtemp,
+	readdir,
+	readFile,
+	rm,
+	writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DuckDBInstance } from "@duckdb/node-api";
-import { StorageError } from "./events";
+import { type BlockHeader, StorageError } from "./events";
+import { promoteToL1 } from "./finality";
 import {
 	cairo0Events,
 	cairo0Header,
@@ -23,8 +31,8 @@ import {
 	strkHeaders,
 	strkRegistry,
 } from "./fixtures/mainnet";
-import { writeEvents } from "./parquet";
-import { decodeEvents, type EventRow } from "./rows";
+import { rewindEvents, writeEvents } from "./parquet";
+import { decodeEvents, type EventRow, utcDate } from "./rows";
 
 const STRK =
 	"0x4718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d";
@@ -404,5 +412,260 @@ describe("rows that do not belong in the write", () => {
 		await expect(
 			writeEvents(directory, { fromBlock: 2, toBlock: 1 }, []),
 		).rejects.toThrow("invalid block range 2..1");
+	});
+});
+
+describe("rewindEvents", () => {
+	const flat = () =>
+		`read_parquet('${directory}/**/*.parquet', hive_partitioning = false)`;
+	const partition = (date: string, address: string) =>
+		`date=${date}/contract_address=${address}`;
+	const STRK_PARTITION = partition("2026-04-20", STRK);
+	const hashOf = (index: number) =>
+		(strkHeaders[index] as BlockHeader).blockHash;
+	const OTHER_PARTITION = partition("2026-04-20", "0x1234");
+	const LATER_PARTITION = partition("2026-04-21", "0x5678");
+
+	/** STRK rows of 8987785 and 8987786 copied to a synthetic contract 0x1234. */
+	const other = strkRows
+		.filter((row) => row.blockNumber >= 8987785)
+		.map((row) => ({ ...row, contractAddress: "0x1234" }));
+	/**
+	 * A synthetic row of contract 0x5678 in block 8987786 on the next UTC date, so that its
+	 * partition holds only a reorged block and no block of the new chain touches it.
+	 */
+	const laterTimestamp = Date.UTC(2026, 3, 21) / 1000;
+	const later: EventRow = {
+		...(strkRows.at(-1) as EventRow),
+		contractAddress: "0x5678",
+		blockTimestamp: laterTimestamp,
+		date: utcDate(laterTimestamp),
+	};
+	const dataset = [...strkRows, ...other, later];
+	const blocks = (from: number) =>
+		dataset.filter((row) => row.blockNumber >= from);
+	/** The rows of the new chain from block `from`: the same events in blocks of another hash. */
+	const replacement = (from: number) =>
+		strkRows
+			.filter((row) => row.blockNumber >= from)
+			.map((row) => ({ ...row, blockHash: `0xbeef${row.blockNumber}` }));
+
+	async function counts() {
+		return query(
+			`SELECT contract_address, block_number, block_hash, count(*) AS rows FROM ${flat()} GROUP BY ALL ORDER BY ALL`,
+		);
+	}
+
+	async function schema(path: string) {
+		return query(
+			`DESCRIBE SELECT * FROM read_parquet('${join(directory, path)}', hive_partitioning = false)`,
+		);
+	}
+
+	test("a reorg of one block removes its rows from every partition, and the new block can be written", async () => {
+		await writeEvents(directory, STRK_RANGE, dataset);
+		const before = await schema(`${STRK_PARTITION}/8987784-8987786.parquet`);
+		expect(await rewindEvents(directory, 8987785)).toEqual({
+			removed: [
+				`${OTHER_PARTITION}/8987784-8987786.parquet`,
+				`${STRK_PARTITION}/8987784-8987786.parquet`,
+				`${LATER_PARTITION}/8987784-8987786.parquet`,
+			].map((path) => join(directory, path)),
+			written: [
+				`${OTHER_PARTITION}/8987784-8987785.parquet`,
+				`${STRK_PARTITION}/8987784-8987785.parquet`,
+			].map((path) => join(directory, path)),
+		});
+		expect(await files()).toEqual([
+			`${OTHER_PARTITION}/8987784-8987785.parquet`,
+			`${STRK_PARTITION}/8987784-8987785.parquet`,
+		]);
+		expect(await schema(`${STRK_PARTITION}/8987784-8987785.parquet`)).toEqual(
+			before,
+		);
+		expect(await schema(`${OTHER_PARTITION}/8987784-8987785.parquet`)).toEqual(
+			before,
+		);
+		expect(
+			await query(
+				`SELECT * FROM ${flat()} WHERE contract_address = '${STRK}' ORDER BY block_number, transaction_index, event_index`,
+			),
+		).toEqual(
+			strkRows.filter((row) => row.blockNumber <= 8987785).map(expected),
+		);
+		expect(
+			await query(
+				`SELECT * FROM ${flat()} WHERE contract_address = '0x1234' ORDER BY block_number, transaction_index, event_index`,
+			),
+		).toEqual(other.filter((row) => row.blockNumber <= 8987785).map(expected));
+
+		await writeEvents(
+			directory,
+			{ fromBlock: 8987786, toBlock: 8987786 },
+			replacement(8987786),
+		);
+		expect(await counts()).toEqual([
+			{
+				contract_address: "0x1234",
+				block_number: "8987785",
+				block_hash: hashOf(1),
+				rows: "20",
+			},
+			{
+				contract_address: STRK,
+				block_number: "8987784",
+				block_hash: hashOf(0),
+				rows: "7",
+			},
+			{
+				contract_address: STRK,
+				block_number: "8987785",
+				block_hash: hashOf(1),
+				rows: "20",
+			},
+			{
+				contract_address: STRK,
+				block_number: "8987786",
+				block_hash: "0xbeef8987786",
+				rows: "4",
+			},
+		]);
+	});
+
+	test("a reorg of several blocks removes files of other ranges, and a straddling file with no row left", async () => {
+		await writeEvents(
+			directory,
+			{ fromBlock: 8987784, toBlock: 8987785 },
+			dataset.filter((row) => row.blockNumber <= 8987785),
+		);
+		await writeEvents(
+			directory,
+			{ fromBlock: 8987786, toBlock: 8987786 },
+			blocks(8987786),
+		);
+		expect(await rewindEvents(directory, 8987784)).toEqual({
+			removed: [
+				`${OTHER_PARTITION}/8987784-8987785.parquet`,
+				`${OTHER_PARTITION}/8987786-8987786.parquet`,
+				`${STRK_PARTITION}/8987784-8987785.parquet`,
+				`${STRK_PARTITION}/8987786-8987786.parquet`,
+				`${LATER_PARTITION}/8987786-8987786.parquet`,
+			].map((path) => join(directory, path)),
+			written: [join(directory, `${STRK_PARTITION}/8987784-8987784.parquet`)],
+		});
+		expect(await files()).toEqual([
+			`${STRK_PARTITION}/8987784-8987784.parquet`,
+		]);
+		await writeEvents(
+			directory,
+			{ fromBlock: 8987785, toBlock: 8987786 },
+			replacement(8987785),
+		);
+		expect(
+			await query(
+				`SELECT block_number, block_hash, count(*) AS rows FROM ${flat()} GROUP BY ALL ORDER BY ALL`,
+			),
+		).toEqual([
+			{
+				block_number: "8987784",
+				block_hash: hashOf(0),
+				rows: "7",
+			},
+			{ block_number: "8987785", block_hash: "0xbeef8987785", rows: "20" },
+			{ block_number: "8987786", block_hash: "0xbeef8987786", rows: "4" },
+		]);
+	});
+
+	test("changes nothing when no stored block is after the block", async () => {
+		const empty = { removed: [], written: [] };
+		expect(await rewindEvents(directory, 8987786)).toEqual(empty);
+		expect(await rewindEvents(join(directory, "missing"), 0)).toEqual(empty);
+		await writeEvents(directory, STRK_RANGE, dataset);
+		expect(await rewindEvents(directory, 8987786)).toEqual(empty);
+		expect(await rewindEvents(directory, 9000000)).toEqual(empty);
+		expect(await files()).toEqual([
+			`${OTHER_PARTITION}/8987784-8987786.parquet`,
+			`${STRK_PARTITION}/8987784-8987786.parquet`,
+			`${LATER_PARTITION}/8987784-8987786.parquet`,
+		]);
+	});
+
+	/** The files and rows after a rewind to 8987785 that nothing interrupted. */
+	async function rewound() {
+		return {
+			files: await files(),
+			rows: await query(
+				`SELECT * FROM ${flat()} ORDER BY contract_address, block_number, transaction_index, event_index`,
+			),
+		};
+	}
+
+	test("a failed rewrite keeps the old file, and a rerun converges whether both files or only a temporary file were left", async () => {
+		await writeEvents(directory, STRK_RANGE, dataset);
+		await rewindEvents(directory, 8987785);
+		const clean = await rewound();
+		const truncated = join(
+			directory,
+			`${STRK_PARTITION}/8987784-8987785.parquet`,
+		);
+		const saved = await readFile(truncated);
+
+		await rm(directory, { recursive: true });
+		await writeEvents(directory, STRK_RANGE, dataset);
+		await mkdir(join(truncated, "blocked"), { recursive: true });
+		await expect(rewindEvents(directory, 8987785)).rejects.toThrow();
+		expect(await files()).toContain(
+			`${STRK_PARTITION}/8987784-8987786.parquet`,
+		);
+		expect(
+			await query(
+				`SELECT count(*) AS rows FROM ${flat()} WHERE contract_address = '${STRK}'`,
+			),
+		).toEqual([{ rows: "31" }]);
+		await rm(truncated, { recursive: true });
+
+		await rm(directory, { recursive: true });
+		await writeEvents(directory, STRK_RANGE, dataset);
+		await writeFile(truncated, saved);
+		expect(
+			await query(
+				`SELECT count(*) AS rows FROM ${flat()} WHERE contract_address = '${STRK}'`,
+			),
+		).toEqual([{ rows: "58" }]);
+		await rewindEvents(directory, 8987785);
+		expect(await rewound()).toEqual(clean);
+
+		await rm(directory, { recursive: true });
+		await writeEvents(directory, STRK_RANGE, dataset);
+		await writeFile(
+			join(directory, STRK_PARTITION, ".8987784-8987785.parquet.1.tmp"),
+			"partial",
+		);
+		await rewindEvents(directory, 8987785);
+		expect(await rewound()).toEqual(clean);
+	});
+
+	test("refuses a block below accepted_on_l1, or not a non-negative integer, before touching any file", async () => {
+		await writeEvents(directory, STRK_RANGE, dataset);
+		const temporary = join(directory, STRK_PARTITION, ".stale.tmp");
+		await writeFile(temporary, "partial");
+		const stored = await files();
+		for (const block of [-1, 1.5, Number.NaN]) {
+			await expect(rewindEvents(directory, block)).rejects.toThrow(
+				new StorageError(`invalid block number ${block}`),
+			);
+		}
+		await promoteToL1(directory, 8987785);
+		await expect(rewindEvents(directory, 8987784)).rejects.toThrow(
+			new StorageError(
+				"cannot rewind to block 8987784: blocks up to 8987785 are ACCEPTED_ON_L1",
+			),
+		);
+		expect(await files()).toEqual(stored);
+		await rewindEvents(directory, 8987785);
+		expect(await files()).toEqual([
+			`${OTHER_PARTITION}/8987784-8987785.parquet`,
+			`${STRK_PARTITION}/8987784-8987785.parquet`,
+		]);
 	});
 });

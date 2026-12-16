@@ -5,12 +5,20 @@ export class StorageError extends Error {
 	override name = "StorageError";
 }
 
-/** The header fields of a closed block that every event row carries. */
+/** The finality of a closed block. A `PRE_CONFIRMED` block is never stored. */
+export type BlockStatus = "ACCEPTED_ON_L2" | "ACCEPTED_ON_L1";
+
+/**
+ * The header fields of a closed block: those every event row carries, the parent hash that
+ * `apply` of the class registry checks, and its finality.
+ */
 export interface BlockHeader {
 	blockNumber: number;
 	blockHash: string;
+	parentHash: string;
 	/** Unix time in seconds. */
 	timestamp: number;
+	status: BlockStatus;
 }
 
 /** An event of a closed block, from a `starknet_getEvents` page. Felts are canonical lowercase hex. */
@@ -68,14 +76,24 @@ function feltList(object: Record<string, unknown>, key: string, what: string) {
 
 /**
  * Reads the header of a block result, such as `starknet_getBlockWithTxHashes` returns. A
- * pre-confirmed block has no `block_hash` and is rejected: only closed blocks are written.
+ * `PRE_CONFIRMED` block is rejected: it is the block the proposer is still building, with no
+ * `block_hash`, `parent_hash` or `new_root`, so it cannot be chained or rewound, and only closed
+ * blocks are written.
  */
 export function parseBlockHeader(result: unknown): BlockHeader {
 	const block = asObject(result, "block");
+	const status = block.status;
+	if (status !== "ACCEPTED_ON_L2" && status !== "ACCEPTED_ON_L1") {
+		throw new RpcError(
+			`block has status ${String(status)}, not ACCEPTED_ON_L2 or ACCEPTED_ON_L1`,
+		);
+	}
 	return {
 		blockNumber: indexField(block, "block_number", "block"),
 		blockHash: feltField(block, "block_hash", "block"),
+		parentHash: feltField(block, "parent_hash", "block"),
 		timestamp: indexField(block, "timestamp", "block"),
+		status,
 	};
 }
 
