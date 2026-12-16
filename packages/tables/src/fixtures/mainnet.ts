@@ -1,0 +1,171 @@
+import { createClassRegistry, parseStateUpdate } from "@atalaya/registry";
+import {
+	type BlockHeader,
+	decodeEvents,
+	type EmittedEvent,
+	type EventRow,
+	parseBlockHeader,
+	parseEmittedEvents,
+} from "@atalaya/storage";
+import {
+	cairo0Events,
+	cairo0Header,
+	fixtureCache,
+	strkEvents,
+	strkHeaders,
+	strkRegistry,
+} from "../../../storage/src/fixtures/mainnet";
+
+const json = async <T>(path: string) =>
+	(await Bun.file(new URL(path, import.meta.url)).json()) as T;
+
+interface SierraFixture {
+	address: string;
+	blockNumber: number;
+	transactionHash: string;
+	classHash: string;
+	contractClassVersion: string;
+	abi: string;
+	events: unknown;
+	block: unknown;
+}
+
+/**
+ * Recorded mainnet data, see `source` in the file:
+ *
+ * - `identityCairo0`: Starknet ID identity (0x05dbdedc...a9af), a Cairo 0 OpenZeppelin proxy at
+ *   block 60000 whose implementation class 0x3788106a...1b55 is a Cairo 0 ERC721, and its events
+ *   in tx 0x35ae1fd4...19f3: an `Approval` and a `Transfer`.
+ * - `identitySierra`: the same contract after its upgrade to a Sierra ERC721, class
+ *   0x66e6c4b3...e08f, and its `Transfer` in block 1000055, tx 0x64abc8ab...4ab8.
+ * - `lords`: LORDS (0x0124aeb4...3b49), a Sierra class with Cairo 1.0 events, class
+ *   0x9f9205f5...546, and its `Transfer` in block 1000011, tx 0x1915a19c...1641.
+ * - `decimals`: `decimals()` of STRK, ETH, DAI and LORDS at the blocks of their events.
+ */
+export const tokens = await json<{
+	identityCairo0: {
+		address: string;
+		blockNumber: number;
+		transactionHash: string;
+		classHash: string;
+		implementationSlot: string;
+		implementationClassHash: string;
+		proxyClass: unknown;
+		implementationAbi: unknown[];
+		events: unknown;
+	};
+	identitySierra: SierraFixture;
+	lords: SierraFixture;
+	decimals: { address: string; blockNumber: number; decimals: number }[];
+}>("./mainnet-tokens.json");
+
+/** The seeds at block 59999 and the state update of block 60000, from the registry tests. */
+const block60000 = (
+	await json<{
+		block60000: {
+			seeds: {
+				classHashAt: Record<string, string>;
+				storageAt: Record<string, Record<string, string>>;
+			};
+			stateUpdate: unknown;
+		};
+	}>("../../../registry/src/fixtures/mainnet-proxies.json")
+).block60000;
+
+const { identityCairo0, identitySierra, lords } = tokens;
+
+const classes = new Map<string, unknown>([
+	[identityCairo0.classHash, identityCairo0.proxyClass],
+	[
+		identityCairo0.implementationClassHash,
+		{
+			program: "",
+			entry_points_by_type: {},
+			abi: identityCairo0.implementationAbi,
+		},
+	],
+	...[identitySierra, lords].map(
+		({ classHash, contractClassVersion, abi }) =>
+			[
+				classHash,
+				{
+					sierra_program: [],
+					contract_class_version: contractClassVersion,
+					abi,
+				},
+			] as const,
+	),
+]);
+
+/** The class cache of the storage fixtures, plus the classes recorded here. */
+function cache() {
+	const storage = fixtureCache();
+	return {
+		async get(classHash: string) {
+			return classes.get(classHash) ?? storage.get(classHash);
+		},
+	};
+}
+
+export const identityCairo0Events: EmittedEvent[] = parseEmittedEvents(
+	identityCairo0.events,
+);
+
+/**
+ * Rows of the DAI, ETH and Starknet ID events of block 60000, decoded with a registry seeded at
+ * block 59999 with every one of those contracts that has applied the state update of block
+ * 60000, which writes no implementation slot of ETH or Starknet ID. The recorded Starknet ID
+ * implementation can be replaced with `identityImplementation`.
+ */
+export async function block60000Rows(
+	identityImplementation = identityCairo0.implementationClassHash,
+): Promise<EventRow[]> {
+	const registry = createClassRegistry({ fromBlock: 60000 });
+	for (const [address, classHash] of Object.entries(
+		block60000.seeds.classHashAt,
+	)) {
+		registry.seed(address, classHash, block60000.seeds.storageAt[address]);
+	}
+	registry.seed(identityCairo0.address, identityCairo0.classHash, {
+		[identityCairo0.implementationSlot]: identityImplementation,
+	});
+	registry.apply(60000, parseStateUpdate(block60000.stateUpdate));
+	return decodeEvents({
+		headers: [cairo0Header],
+		events: [...cairo0Events, ...identityCairo0Events],
+		registry,
+		cache: cache(),
+	});
+}
+
+/** Rows of every STRK event of blocks 8987784 to 8987786. */
+export function strkRows(): Promise<EventRow[]> {
+	return decodeEvents({
+		headers: strkHeaders,
+		events: strkEvents,
+		registry: strkRegistry(),
+		cache: cache(),
+	});
+}
+
+/**
+ * Rows of the events of a recorded Sierra contract. `starknet_getClassHashAt` returned the same
+ * class at the block and the one before, so the contract did not replace its class in the block.
+ */
+function sierraRows(fixture: SierraFixture): Promise<EventRow[]> {
+	const header: BlockHeader = parseBlockHeader(fixture.block);
+	return decodeEvents({
+		headers: [header],
+		events: parseEmittedEvents(fixture.events),
+		registry: {
+			classHashForEvent: () => fixture.classHash,
+			implementationForEvent: () => {
+				throw new Error(`${fixture.address} is not a proxy`);
+			},
+		},
+		cache: cache(),
+	});
+}
+
+export const identitySierraRows = () => sierraRows(identitySierra);
+export const lordsRows = () => sierraRows(lords);

@@ -24,6 +24,6 @@ Each milestone maps to a set of GitHub issues. Dates are intentionally left out 
 
 ## Milestone 4: first curated tables
 
-- [ ] `tokens.transfers` for ERC20 tokens
+- [x] `tokens.transfers` for ERC20 tokens
 - [ ] STRK and BTC staking activity
 - [ ] DEX trades
