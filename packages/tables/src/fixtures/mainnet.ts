@@ -228,3 +228,61 @@ export function stakingRows(): Promise<EventRow[]> {
 		},
 	});
 }
+
+/**
+ * Recorded mainnet Ekubo data, see `source` and `methods` in the file: one swap transaction for
+ * every class of the Ekubo Core that emitted `Swapped`, and transactions picked for a case, each
+ * labelled, with its Core events and the ERC20 `Transfer`s to or from the Core.
+ */
+export const dex = await json<{
+	core: string;
+	classAt: { address: string; blockNumber: number; classHash: string }[];
+	classes: Record<string, { contract_class_version: string; abi: string }>;
+	blocks: unknown[];
+	decimals: { address: string; blockNumber: number; decimals: number }[];
+	transactions: {
+		labels: string[];
+		blockNumber: number;
+		transactionHash: string;
+		events: unknown[];
+		transfers: {
+			from_address: string;
+			keys: string[];
+			data: string[];
+		}[];
+	}[];
+}>("./mainnet-dex.json");
+
+/** Rows of every recorded Core event, in block and event order. */
+export function dexRows(): Promise<EventRow[]> {
+	const classAt = new Map(
+		dex.classAt.map((entry) => [
+			`${BigInt(entry.address)}@${entry.blockNumber}`,
+			entry.classHash,
+		]),
+	);
+	return decodeEvents({
+		headers: dex.blocks.map(parseBlockHeader),
+		events: dex.transactions.flatMap((transaction) =>
+			parseEmittedEvents({ events: transaction.events }),
+		),
+		registry: {
+			classHashForEvent: (address, blockNumber) =>
+				classAt.get(`${BigInt(address)}@${blockNumber}`),
+			implementationForEvent: (address) => {
+				throw new Error(`${address} is not a proxy`);
+			},
+		},
+		cache: {
+			async get(classHash: string) {
+				const recorded = dex.classes[classHash];
+				if (recorded === undefined) throw new Error(`no class ${classHash}`);
+				return {
+					sierra_program: [],
+					contract_class_version: recorded.contract_class_version,
+					abi: recorded.abi,
+				};
+			},
+		},
+	});
+}
