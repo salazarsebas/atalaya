@@ -3,6 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DuckDBInstance } from "@duckdb/node-api";
+import { promoteToL1 } from "./finality";
 import {
 	cairo0Events,
 	cairo0Header,
@@ -206,6 +207,7 @@ test("every sql block of the README is named and tested", () => {
 		"sums",
 		"signed",
 		"pruning",
+		"finality",
 		"browser",
 	]);
 });
@@ -441,4 +443,25 @@ test("browser reads the STRK rows of 2026-04-20 from a list of files and prunes 
 	expect(text).toContain(STRK_FILE);
 	expect(text).not.toContain(STRK_NEIGHBOUR_FILE);
 	expect(text).not.toContain(ETH_NEIGHBOUR_FILE);
+});
+
+test("finality: the query needs finality.json, and follows each promotion", async () => {
+	const directory = join(root, "finality");
+	const data = join(directory, "data");
+	await writeEvents(data, { fromBlock: 8987784, toBlock: 8987786 }, strkRows);
+	const query = await open(directory);
+	await expect(query(sql("finality"))).rejects.toThrow(
+		'No files found that match the pattern "data/finality.json"',
+	);
+	await promoteToL1(data, 8987785);
+	expect(await query(sql("finality"))).toEqual([
+		{ block_number: "8987784", events: "7" },
+		{ block_number: "8987785", events: "20" },
+	]);
+	await promoteToL1(data, 8987786);
+	expect(await query(sql("finality"))).toEqual([
+		{ block_number: "8987784", events: "7" },
+		{ block_number: "8987785", events: "20" },
+		{ block_number: "8987786", events: "4" },
+	]);
 });

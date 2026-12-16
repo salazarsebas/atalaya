@@ -313,23 +313,27 @@ describe("ETH Transfer rows of block 60000 through the proxy (synthetic registri
 		const registry = createClassRegistry({ fromBlock: 60000 });
 		registry.seed(ETH, ETH_PROXY_CLASS, { [IMPL_ADDRESS]: implAddress });
 		registry.seed(ETH_IMPLEMENTATION, implementationClass);
-		registry.apply(60000, {
-			blockHash: 1n,
-			oldRoot: 0n,
-			newRoot: 1n,
-			deployedContracts: [],
-			replacedClasses: [],
-			proxySlotWrites:
-				written === undefined
-					? []
-					: [
-							{
-								address: BigInt(ETH),
-								key: BigInt(IMPL_ADDRESS),
-								value: BigInt(written),
-							},
-						],
-		});
+		registry.apply(
+			60000,
+			{
+				blockHash: 1n,
+				oldRoot: 0n,
+				newRoot: 1n,
+				deployedContracts: [],
+				replacedClasses: [],
+				proxySlotWrites:
+					written === undefined
+						? []
+						: [
+								{
+									address: BigInt(ETH),
+									key: BigInt(IMPL_ADDRESS),
+									value: BigInt(written),
+								},
+							],
+			},
+			"0x0",
+		);
 		return registry;
 	}
 

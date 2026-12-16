@@ -1,5 +1,5 @@
 {
-	"source": "Recorded once from starknet-rpc.publicnode.com (spec 0.10.3) on mainnet. Each slot is sn_keccak of the storage var name. families: starknet_getClassHashAt, starknet_getStorageAt, starknet_call of the getter and starknet_getClass, all at block 60000. ethUpgrade: ETH's implementation_upgraded in block 2823, starknet_getClassHashAt and starknet_getStorageAt at 2822 and 2823, starknet_call of implementation at 2823 and starknet_getStateUpdate of 2823. block60000: starknet_getClassHashAt and starknet_getStorageAt at 59999, an Argent proxy deployed in block 60000 and starknet_getStateUpdate of 60000.",
+	"source": "Recorded once from starknet-rpc.publicnode.com (spec 0.10.3) on mainnet. Each slot is sn_keccak of the storage var name. families: starknet_getClassHashAt, starknet_getStorageAt, starknet_call of the getter and starknet_getClass, all at block 60000. ethUpgrade: ETH's implementation_upgraded in block 2823, starknet_getClassHashAt and starknet_getStorageAt at 2822 and 2823, starknet_call of implementation at 2823 and starknet_getStateUpdate of 2823. block60000: starknet_getClassHashAt and starknet_getStorageAt at 59999, an Argent proxy deployed in block 60000 and starknet_getStateUpdate of 60000. parentHash of ethUpgrade and block60000: the parent_hash of the block, from starknet_getBlockWithTxHashes (spec 0.10.3).",
 	"slots": {
 		"class_hash": "0x1c76cd4f3f79786d9e5d1298f47170de4bf0222337c680c5377ec772d3ce96b",
 		"impl_address": "0x5d2e9527cbeb1a51aa084b0de7501f343b7b1bf24a0c427d6204a7b7988970",
@@ -1429,6 +1429,7 @@
 		"address": "0x49d36570d4e46f48e99674bd3fcc84644ddd6b96f7c741b1562b82f9e004dc7",
 		"blockNumber": 2823,
 		"transactionHash": "0x46e6ec663267f6dbee9100f1227522ac4437aa6939118cf7de2dcaad1f937a1",
+		"parentHash": "0xb430036109851bec2a5b801a71fee3cc57662548cd4305cc2e189a130e3130",
 		"before": {
 			"blockNumber": 2822,
 			"classHash": "0xd0e183745e9dae3e4e78a8ffedcce0903fc4900beace4e0abf192d4c202da3",
@@ -5958,6 +5959,7 @@
 	},
 	"block60000": {
 		"blockNumber": 60000,
+		"parentHash": "0x4f7ad228a266c9b0d6c01360a7973b02396a175093d79d6630a7d9b5afb9520",
 		"seeds": {
 			"blockNumber": 59999,
 			"classHashAt": {
