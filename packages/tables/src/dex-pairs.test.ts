@@ -290,10 +290,20 @@ describe("mainnet cases", () => {
 		expect(swap.decodeStatus).toBe("ok");
 		expect(same(swap.classHash as string, JEDI_PAIR_PROXY)).toBe(true);
 		expect(same(swap.implementationClassHash as string, JEDI_PAIR)).toBe(true);
-		const notSwaps = registryRows.filter((row) => !isSwap(row));
-		expect(notSwaps.every((row) => row.decodeStatus === "decode_error")).toBe(
-			true,
+		expect(
+			registryRows.map((row) => [leafName(row), row.decodeStatus]),
+		).toEqual([
+			["Sync", "ok"],
+			["Swap", "ok"],
+		]);
+		const abi = (dexPairs.classes[JEDI_PAIR]?.abi ?? []) as {
+			type: string;
+			name: string;
+		}[];
+		const declared = abi.filter(
+			(entry) => entry.type === "event" && entry.name === "Transfer",
 		);
+		expect(declared.length).toBe(2);
 		const viaRegistry = dexTrades([...creationRows, ...registryRows]).trades;
 		const viaStub = dexTrades(inputOf("jediswap_v1", "single")).trades;
 		expect(viaRegistry.length).toBe(1);
