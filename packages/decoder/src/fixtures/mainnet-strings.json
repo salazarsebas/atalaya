@@ -1,0 +1,42 @@
+{
+	"source": "starknet_call on mainnet, recorded once from starknet-rpc.publicnode.com (spec 0.10.3). result is the felts exactly as the RPC returned them. classHash is what starknet_getClassHashAt returned for the address at blockNumber, and classFixture is the file holding that class's abi.",
+	"shortString": {
+		"address": "0x06182278e63816ff4080ed07d668f991df6773fd13db0ea10971096033411b11",
+		"blockNumber": 95000,
+		"classHash": "0x6551d5af6e4eb4fac2f9fea06948a49a6d12d924e43a63e6034a6a75e749577",
+		"classFixture": "legacy-erc20.json",
+		"method": "starknet_call",
+		"function": "name",
+		"calldata": [],
+		"result": ["0x5370697269742053746f6e65"]
+	},
+	"byteArrayPendingWord": {
+		"address": "0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d",
+		"blockNumber": 19559000,
+		"classHash": "0x2e77ee61d4df3d988ee1f42ea5442e913862cc82c2584d212ecda76666498fc",
+		"classFixture": "strk-token.json",
+		"method": "starknet_call",
+		"function": "name",
+		"calldata": [],
+		"result": ["0x0", "0x537461726b6e657420546f6b656e", "0xe"]
+	},
+	"byteArrayFullWords": {
+		"address": "0x05dbdedc203e92749e2e746e2d40a768d966bd243df04a6b712e222bc040a9af",
+		"blockNumber": 19582000,
+		"classHash": "0x66e6c4b3ff0c038485993ffeb7ff3b176cdf91ee52fb5a6113117874944e08f",
+		"classFixture": "starknet-id-identity.json",
+		"method": "starknet_call",
+		"function": "token_uri",
+		"calldata": ["0xa414691d6c", "0x0"],
+		"tokenTransfer": {
+			"blockNumber": 17190386,
+			"transactionHash": "0x61972d5199eb3548f017d382d0e0fdae245b69af4a0ed221ac765a4a5285a19"
+		},
+		"result": [
+			"0x1",
+			"0x68747470733a2f2f6170692e737461726b6e65742e69642f7572693f69643d",
+			"0x373034373137303639363736",
+			"0xc"
+		]
+	}
+}
