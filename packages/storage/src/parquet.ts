@@ -60,8 +60,10 @@ async function existingFiles(directory: string): Promise<string[]> {
  *
  * Files are hive partitioned and also keep `date` and `contract_address` as columns. DuckDB reads
  * the dataset with `read_parquet('directory/**\/*.parquet')`. It infers the type of a partition
- * from its directory names, so a dataset whose every contract address fits in 63 bits would read
- * `contract_address` as `BIGINT`; pass `hive_types = {'contract_address': VARCHAR}` to pin it.
+ * from its directory names, and the inferred type wins over the column in the file, so a dataset
+ * whose every contract address fits in 63 bits reads `contract_address` as `BIGINT`. Pass
+ * `hive_partitioning = true, hive_types = {'date': DATE, 'contract_address': VARCHAR}` to pin
+ * both, as the queries in the package README do.
  *
  * Writing a range again replaces its files, so rows are never duplicated, and the write is
  * refused with nothing written when a partition it touches holds a file of a different range that

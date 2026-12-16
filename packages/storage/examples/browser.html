@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<title>Atalaya events in DuckDB-WASM</title>
+		<script type="importmap">
+			{
+				"imports": {
+					"@duckdb/duckdb-wasm": "https://cdn.jsdelivr.net/npm/@duckdb/duckdb-wasm@1.32.0/dist/duckdb-browser.mjs",
+					"apache-arrow": "https://cdn.jsdelivr.net/npm/apache-arrow@17.0.0/+esm"
+				}
+			}
+		</script>
+		<style>
+			body { font-family: system-ui, sans-serif; margin: 2rem; }
+			table { border-collapse: collapse; font-family: ui-monospace, monospace; font-size: 0.85rem; }
+			th, td { border: 1px solid #ccc; padding: 0.2rem 0.5rem; text-align: left; }
+			#error { color: #b00020; white-space: pre-wrap; }
+		</style>
+	</head>
+	<body>
+		<h1>Atalaya events in DuckDB-WASM</h1>
+		<p id="status">Loading DuckDB-WASM 1.32.0…</p>
+		<pre id="query"></pre>
+		<p id="plan"></p>
+		<pre id="error"></pre>
+		<table id="rows"></table>
+		<script type="module">
+			import * as duckdb from "@duckdb/duckdb-wasm";
+
+			const CDN = "https://cdn.jsdelivr.net/npm/@duckdb/duckdb-wasm@1.32.0/dist/";
+			const status = document.getElementById("status");
+			const literal = (text) => `'${text.replaceAll("'", "''")}'`;
+			const show = (value) =>
+				value === null ? "NULL" : typeof value === "bigint" ? value.toString() : String(value);
+
+			try {
+				const bundle = await duckdb.selectBundle({
+					mvp: { mainModule: `${CDN}duckdb-mvp.wasm`, mainWorker: `${CDN}duckdb-browser-mvp.worker.js` },
+					eh: { mainModule: `${CDN}duckdb-eh.wasm`, mainWorker: `${CDN}duckdb-browser-eh.worker.js` },
+				});
+				const workerUrl = URL.createObjectURL(
+					new Blob([`importScripts(${JSON.stringify(bundle.mainWorker)});`], { type: "text/javascript" }),
+				);
+				const db = new duckdb.AsyncDuckDB(new duckdb.VoidLogger(), new Worker(workerUrl));
+				await db.instantiate(bundle.mainModule, bundle.pthreadWorker);
+				URL.revokeObjectURL(workerUrl);
+				const connection = await db.connect();
+
+				const files = await (await fetch("files.json")).json();
+				const urls = files.map((file) => new URL(`data/${file}`, location.href).href);
+				await connection.query(`SET VARIABLE files = [${urls.map(literal).join(", ")}]`);
+
+				const query = await (await fetch("query.sql")).text();
+				document.getElementById("query").textContent = query;
+
+				const plan = (await connection.query(`EXPLAIN ${query}`)).toArray().map((row) => row.toJSON().explain_value).join("\n");
+				document.getElementById("plan").textContent = plan.match(/Scanning Files: \d+\/\d+/)?.[0] ?? "No pruning line in the plan";
+
+				const result = await connection.query(query);
+				const table = document.getElementById("rows");
+				const header = table.insertRow();
+				for (const field of result.schema.fields) {
+					header.appendChild(document.createElement("th")).textContent = field.name;
+				}
+				for (const row of result.toArray()) {
+					const line = table.insertRow();
+					for (const value of Object.values(row.toJSON())) line.insertCell().textContent = show(value);
+				}
+				status.textContent = `${result.numRows} rows from ${files.length} files`;
+			} catch (error) {
+				status.textContent = "Failed";
+				document.getElementById("error").textContent = String(error?.stack ?? error);
+			}
+		</script>
+	</body>
+</html>

@@ -34,6 +34,8 @@ Atalaya handles those details once, in the open, so analysts and builders can sp
 
 More packages will land as the roadmap moves forward.
 
+To query the Parquet output with DuckDB, locally or in the browser with DuckDB-WASM, see [packages/storage/README.md](packages/storage/README.md).
+
 ## Development
 
 Atalaya uses [Bun](https://bun.sh).
