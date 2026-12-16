@@ -26,4 +26,4 @@ Each milestone maps to a set of GitHub issues. Dates are intentionally left out 
 
 - [x] `tokens.transfers` for ERC20 tokens
 - [x] STRK and BTC staking activity
-- [ ] DEX trades
+- [x] DEX trades

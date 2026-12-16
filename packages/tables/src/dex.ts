@@ -1,9 +1,27 @@
 import { selector } from "@atalaya/decoder";
 import { type DecodeStatus, type EventRow, felt } from "@atalaya/storage";
-import { adjustAmount, decimalsByToken, leafName } from "./shared";
+import { pairReaders, readCreations } from "./dex-pairs";
+import {
+	adjustAmount,
+	decimalsByToken,
+	hex,
+	integer,
+	leafName,
+	shape,
+} from "./shared";
 
-/** The protocols whose swaps the table reads. */
-export type DexProtocol = "ekubo";
+/**
+ * The protocols whose swaps the table reads:
+ *
+ * - `ekubo`: the Ekubo Core, 0x05dd3d2f...4b4b.
+ * - `jediswap_v1`: the pairs of the JediSwap V1 factory, 0x00dad44c...c2fd. Not JediSwap V2.
+ * - `10kswap`: the pairs of the 10KSwap factory, 0x01c0a36e...87a2.
+ * - `nostra`: the normal and stable pairs of the Nostra factories, 0x0352e14b...f050 and
+ *   0x02a93ef8...7527.
+ * - `starkdefi`: the volatile and stable pairs of the StarkDefi factory, 0x02721f5a...e08e.
+ */
+export type DexProtocol =
+	"ekubo" | "jediswap_v1" | "10kswap" | "nostra" | "starkdefi";
 
 /** One swap on one pool. A swap routed through several pools is one row per pool. */
 export interface DexTrade {
@@ -16,21 +34,22 @@ export interface DexTrade {
 	transactionHash: string;
 	transactionIndex: number;
 	eventIndex: number;
-	/** The contract that emitted the swap: for `ekubo`, the Core. */
+	/** The contract that emitted the swap: for `ekubo`, the Core; for the others, the pair. */
 	contractAddress: string;
 	protocol: DexProtocol;
 	/**
 	 * The pool, as text. For `ekubo`, which has no contract per pool, its pool key as canonical
 	 * felts joined by colons: `token0:token1:fee:tickSpacing:extension`, for example
 	 * `0x49d3...4dc7:0x53c9...68a8:0x20c49ba5e353f80000000000000000:0x3e8:0x0`. This is not
-	 * Ekubo's hashed pool id.
+	 * Ekubo's hashed pool id. For the others, the pair's address as a canonical felt.
 	 */
 	pool: string;
 	/**
 	 * Canonical felt. The address that called swap on the pool, as the swap event names it, which
 	 * is usually a router, an aggregator or another contract rather than the account that signed
 	 * the transaction. For `ekubo`, the `locker`: the contract holding the Core's lock that called
-	 * `swap`, or the contract the lock was forwarded to.
+	 * `swap`, or the contract the lock was forwarded to. For the others, the `sender` of the
+	 * pair's `Swap`: the caller of the pair's `swap`.
 	 */
 	trader: string;
 	/** The token the pool received. */
@@ -52,21 +71,36 @@ export interface DexTrade {
 }
 
 /**
- * Why a swap event the table reads is not in it: its `DecodeStatus` when it was not decoded, or
+ * Why a swap or pair creation event the table reads is not in it: its `DecodeStatus` when it was
+ * not decoded, or
  *
  * - `unknown_class`: the contract runs a class that is not one of the recorded mainnet versions,
- *   so the layout of its swap event is not known.
- * - `unexpected_fields`: the decoded fields are not those the swap event declares.
+ *   so the layout of its event is not known.
+ * - `unknown_pool`: a pair class emitted the swap, but no creation event of the protocol's
+ *   factories in the input names the contract, so its tokens are not known. The creation may be
+ *   missing from the input, or another factory deployed the same class: 0xd018832f...9a53
+ *   deployed two pairs of the 10KSwap pair class in blocks 46213 and 46216.
+ * - `unexpected_fields`: the decoded fields are not those the event declares.
  * - `inconsistent_event`: the fields contradict how the protocol computes them, for example both
- *   tokens flow into the pool.
+ *   Ekubo deltas have the same sign, a pair swap moves nothing in, or two creations name one pair
+ *   with other tokens.
  * - `not_a_trade`: one token or neither moves, so there is no token both sold and bought.
+ * - `ambiguous_trade`: a pair swap where both tokens flow in, both flow out, or both do both, so
+ *   the event does not say which amounts are the trade. A pair computes what it received as its
+ *   balance above its reserves, so this includes tokens sent to it before the swap: in block
+ *   23431, tx 0x4ab6ef3a...77a0, a JediSwap pair took 5e13 wei of ETH and 10000 of USDC and paid
+ *   out 90940 USDC, while the transfers show the trader sent only the ETH and the USDC was already
+ *   in the pair. Netting each token would report 80940 USDC bought where 90940 were paid out, so
+ *   no amount is netted and the swap is excluded.
  */
 export type DexExclusionReason =
 	| Exclude<DecodeStatus, "ok">
 	| "unknown_class"
+	| "unknown_pool"
 	| "unexpected_fields"
 	| "inconsistent_event"
-	| "not_a_trade";
+	| "not_a_trade"
+	| "ambiguous_trade";
 
 export interface ExcludedDexEvent {
 	blockNumber: number;
@@ -90,7 +124,7 @@ export interface DexTrades {
 	excluded: ExcludedDexEvent[];
 }
 
-type Swap = Pick<
+export type Swap = Pick<
 	DexTrade,
 	| "pool"
 	| "trader"
@@ -101,39 +135,15 @@ type Swap = Pick<
 >;
 
 /** What a protocol makes of a row it reads: a swap, or why it is excluded. */
-type Reading =
+export type Reading =
 	{ swap: Swap } | { reason: DexExclusionReason; detail: string | null };
 
-interface Reader {
+export interface Reader {
 	protocol: DexProtocol;
 	/** Whether the row is one of the protocol's swap events, decoded or not. */
 	reads(row: EventRow): boolean;
 	/** Reads a row that `reads` accepted and that decoded. */
 	read(row: EventRow): Reading;
-}
-
-const HEX = /^0x[0-9a-f]+$/;
-const hex = (value: bigint) => `0x${value.toString(16)}`;
-
-/** The decoded object at `path`, when its keys are exactly `names` in order. */
-function shape(
-	value: unknown,
-	names: readonly string[],
-	path: string,
-): Record<string, unknown> | string {
-	if (typeof value !== "object" || value === null || Array.isArray(value)) {
-		return `${path} is not a struct`;
-	}
-	const keys = Object.keys(value).join(", ");
-	return keys === names.join(", ")
-		? (value as Record<string, unknown>)
-		: `${path} has fields ${keys}, not ${names.join(", ")}`;
-}
-
-function integer(value: unknown, path: string): bigint | string {
-	return typeof value === "string" && HEX.test(value)
-		? BigInt(value)
-		: `${path} is not a non-negative integer`;
 }
 
 /**
@@ -358,18 +368,43 @@ function readEkubo(decoded: unknown) {
 	};
 }
 
-const READERS: readonly Reader[] = [ekubo];
-
 /**
  * Builds `dex.trades` from decoded event rows: one row per swap on one pool, in input order, and
- * every swap event that is not one in `excluded` with the reason.
+ * every swap or pair creation event that is not one in `excluded` with the reason, in input
+ * order.
  *
- * Covered: Ekubo, whose swaps are the Core's `Swapped` events (see `ekubo` for how a row is read).
+ * Ekubo: whose swaps are the Core's `Swapped` events (see `ekubo` for how a row is read).
  * A row is read when it comes from the Core and its leaf name, or the selector of an undecoded
  * row, is `Swapped`. It becomes a trade only when its status is `ok`, the Core runs one of the
  * recorded classes, its decoded fields are exactly those `Swapped` declares, and exactly one
  * delta is positive and the other negative, consistent with `params`. Events of other contracts
  * named `Swapped` are not read.
+ *
+ * The Uniswap V2 style pairs of `jediswap_v1`, `10kswap`, `nostra` and `starkdefi` (see
+ * `dex-pairs.ts` for the factories and classes of each): a pair is known only from the
+ * `PairCreated` or `StablePairCreated` of one of its protocol's factories, whose first three
+ * fields give token0, token1 and the pair. A creation row is read when it comes from a factory;
+ * it names its pair only when its status is `ok`, the factory runs one of the recorded classes
+ * (for JediSwap, the recorded proxy and implementation), its fields are exactly those that class
+ * declares, and `0 < token0 < token1` with a non-zero pair; otherwise it is excluded. A row named
+ * `Swap` (or with its selector, undecoded) is read:
+ *
+ * - from a pair a valid creation in the input names, under that creation's protocol: when the
+ *   pair's row does not carry one of that protocol's pair classes it is `unknown_class`, and when
+ *   two valid creations name the pair with other tokens or protocols, `inconsistent_event`, with
+ *   both creations in the detail. A creation repeated with the same values is not a conflict;
+ * - from any other contract running one of a protocol's pair classes, as `unknown_pool`.
+ *
+ * A pair swap is a trade when exactly one token flowed in and the other out: `amount0In` and
+ * `amount1Out` alone non-zero sell token0 for token1, `amount1In` and `amount0Out` the reverse.
+ * Sold is the amount in, pool fee included, bought the amount out; trader is `sender`. No amount
+ * in or none out is `inconsistent_event` (every pair asserts both); one token alone moving is
+ * `not_a_trade`; both tokens in, both out, or both is `ambiguous_trade`. Other `Swap` events,
+ * from pairs of other factories, JediSwap V2 pools or aggregators, are not read.
+ *
+ * The input must hold every event of the pairs of whole transactions for the blocks processed,
+ * plus the factories' creation events of every pair whose swaps are processed, from any earlier
+ * block: pairs are known only from them. Their order in the input does not matter.
  *
  * A multi-hop swap, through a router or an aggregator, is one row per pool it crosses, in event
  * order; rows are never merged across hops or with the aggregator's own events, which are not
@@ -393,15 +428,27 @@ export function dexTrades(
 			value === null ? null : adjustAmount(amount, value),
 		] as const;
 	};
+	const { pairs, excluded: creations } = readCreations(rows);
+	const readers: readonly Reader[] = [ekubo, ...pairReaders(pairs)];
 	const trades: DexTrade[] = [];
 	const excluded: ExcludedDexEvent[] = [];
 	for (const row of rows) {
-		const reader = READERS.find((candidate) => candidate.reads(row));
-		if (reader === undefined) continue;
-		const reading: Reading =
-			row.decodeStatus === "ok"
-				? reader.read(row)
-				: { reason: row.decodeStatus, detail: row.decodeError };
+		const creation = creations.get(row);
+		const reader = readers.find((candidate) => candidate.reads(row));
+		let protocol: DexProtocol;
+		let reading: Reading;
+		if (creation !== undefined) {
+			({ protocol } = creation);
+			reading = creation;
+		} else if (reader !== undefined) {
+			protocol = reader.protocol;
+			reading =
+				row.decodeStatus === "ok"
+					? reader.read(row)
+					: { reason: row.decodeStatus, detail: row.decodeError };
+		} else {
+			continue;
+		}
 		if ("reason" in reading) {
 			excluded.push({
 				blockNumber: row.blockNumber,
@@ -409,7 +456,7 @@ export function dexTrades(
 				transactionIndex: row.transactionIndex,
 				eventIndex: row.eventIndex,
 				contractAddress: row.contractAddress,
-				protocol: reader.protocol,
+				protocol,
 				reason: reading.reason,
 				detail: reading.detail,
 			});
@@ -433,7 +480,7 @@ export function dexTrades(
 			transactionIndex: row.transactionIndex,
 			eventIndex: row.eventIndex,
 			contractAddress: row.contractAddress,
-			protocol: reader.protocol,
+			protocol,
 			...swap,
 			decimalsSold,
 			amountSoldAdjusted,

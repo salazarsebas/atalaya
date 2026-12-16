@@ -59,3 +59,27 @@ export const leafName = (row: EventRow) =>
 	row.eventPath !== null && row.eventPath.length > 0
 		? row.eventPath.at(-1)
 		: row.eventName;
+
+const HEX = /^0x[0-9a-f]+$/;
+export const hex = (value: bigint) => `0x${value.toString(16)}`;
+
+/** The decoded object at `path`, when its keys are exactly `names` in order. */
+export function shape(
+	value: unknown,
+	names: readonly string[],
+	path: string,
+): Record<string, unknown> | string {
+	if (typeof value !== "object" || value === null || Array.isArray(value)) {
+		return `${path} is not a struct`;
+	}
+	const keys = Object.keys(value).join(", ");
+	return keys === names.join(", ")
+		? (value as Record<string, unknown>)
+		: `${path} has fields ${keys}, not ${names.join(", ")}`;
+}
+
+export function integer(value: unknown, path: string): bigint | string {
+	return typeof value === "string" && HEX.test(value)
+		? BigInt(value)
+		: `${path} is not a non-negative integer`;
+}
