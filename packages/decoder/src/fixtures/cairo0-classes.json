@@ -1,5 +1,5 @@
 {
-	"source": "starknet_getClass at block 60000 on mainnet, recorded once from starknet-rpc.publicnode.com (spec 0.10.3). Only the abi of each class is kept. The class hash of each contract comes from starknet_getClassHashAt at block 60000, except argentAccount, whose hash is what get_implementation on the Argent proxy returned at that block.",
+	"source": "starknet_getClass at block 60000 on mainnet, recorded once from starknet-rpc.publicnode.com (spec 0.10.3). Only the abi of each class is kept. The class hash of each contract comes from starknet_getClassHashAt at block 60000, except argentAccount, whose hash is what get_implementation on the Argent proxy returned at that block, and starkgateErc20, whose hash is what implementation on the StarkGate proxy returned at that block.",
 	"dai": {
 		"address": "0xda114221cb83fa859dbdb4c44beeaa0bb37c7537ad5ae66fe5e0efd20e6eb3",
 		"blockNumber": 60000,
@@ -1530,6 +1530,352 @@
 				"name": "__l1_default__",
 				"outputs": [],
 				"type": "l1_handler"
+			}
+		]
+	},
+	"starkgateErc20": {
+		"address": "0x53c91253bc9682c04929ca02ed00b3e423f6710d2ee7e0d5ebb06f3ecf368a8",
+		"blockNumber": 60000,
+		"classHash": "0x2760f25d5a4fb2bdde5f561fd0b44a3dee78c28903577d37d669939d97036a0",
+		"method": "implementation",
+		"abi": [
+			{
+				"members": [
+					{
+						"name": "low",
+						"offset": 0,
+						"type": "felt"
+					},
+					{
+						"name": "high",
+						"offset": 1,
+						"type": "felt"
+					}
+				],
+				"name": "Uint256",
+				"size": 2,
+				"type": "struct"
+			},
+			{
+				"data": [
+					{
+						"name": "from_",
+						"type": "felt"
+					},
+					{
+						"name": "to",
+						"type": "felt"
+					},
+					{
+						"name": "value",
+						"type": "Uint256"
+					}
+				],
+				"keys": [],
+				"name": "Transfer",
+				"type": "event"
+			},
+			{
+				"data": [
+					{
+						"name": "owner",
+						"type": "felt"
+					},
+					{
+						"name": "spender",
+						"type": "felt"
+					},
+					{
+						"name": "value",
+						"type": "Uint256"
+					}
+				],
+				"keys": [],
+				"name": "Approval",
+				"type": "event"
+			},
+			{
+				"inputs": [],
+				"name": "name",
+				"outputs": [
+					{
+						"name": "name",
+						"type": "felt"
+					}
+				],
+				"stateMutability": "view",
+				"type": "function"
+			},
+			{
+				"inputs": [],
+				"name": "symbol",
+				"outputs": [
+					{
+						"name": "symbol",
+						"type": "felt"
+					}
+				],
+				"stateMutability": "view",
+				"type": "function"
+			},
+			{
+				"inputs": [],
+				"name": "totalSupply",
+				"outputs": [
+					{
+						"name": "totalSupply",
+						"type": "Uint256"
+					}
+				],
+				"stateMutability": "view",
+				"type": "function"
+			},
+			{
+				"inputs": [],
+				"name": "decimals",
+				"outputs": [
+					{
+						"name": "decimals",
+						"type": "felt"
+					}
+				],
+				"stateMutability": "view",
+				"type": "function"
+			},
+			{
+				"inputs": [
+					{
+						"name": "account",
+						"type": "felt"
+					}
+				],
+				"name": "balanceOf",
+				"outputs": [
+					{
+						"name": "balance",
+						"type": "Uint256"
+					}
+				],
+				"stateMutability": "view",
+				"type": "function"
+			},
+			{
+				"inputs": [
+					{
+						"name": "owner",
+						"type": "felt"
+					},
+					{
+						"name": "spender",
+						"type": "felt"
+					}
+				],
+				"name": "allowance",
+				"outputs": [
+					{
+						"name": "remaining",
+						"type": "Uint256"
+					}
+				],
+				"stateMutability": "view",
+				"type": "function"
+			},
+			{
+				"inputs": [],
+				"name": "permittedMinter",
+				"outputs": [
+					{
+						"name": "minter",
+						"type": "felt"
+					}
+				],
+				"stateMutability": "view",
+				"type": "function"
+			},
+			{
+				"inputs": [],
+				"name": "initialized",
+				"outputs": [
+					{
+						"name": "res",
+						"type": "felt"
+					}
+				],
+				"stateMutability": "view",
+				"type": "function"
+			},
+			{
+				"inputs": [],
+				"name": "get_version",
+				"outputs": [
+					{
+						"name": "version",
+						"type": "felt"
+					}
+				],
+				"stateMutability": "view",
+				"type": "function"
+			},
+			{
+				"inputs": [],
+				"name": "get_identity",
+				"outputs": [
+					{
+						"name": "identity",
+						"type": "felt"
+					}
+				],
+				"stateMutability": "view",
+				"type": "function"
+			},
+			{
+				"inputs": [
+					{
+						"name": "init_vector_len",
+						"type": "felt"
+					},
+					{
+						"name": "init_vector",
+						"type": "felt*"
+					}
+				],
+				"name": "initialize",
+				"outputs": [],
+				"type": "function"
+			},
+			{
+				"inputs": [
+					{
+						"name": "recipient",
+						"type": "felt"
+					},
+					{
+						"name": "amount",
+						"type": "Uint256"
+					}
+				],
+				"name": "transfer",
+				"outputs": [
+					{
+						"name": "success",
+						"type": "felt"
+					}
+				],
+				"type": "function"
+			},
+			{
+				"inputs": [
+					{
+						"name": "sender",
+						"type": "felt"
+					},
+					{
+						"name": "recipient",
+						"type": "felt"
+					},
+					{
+						"name": "amount",
+						"type": "Uint256"
+					}
+				],
+				"name": "transferFrom",
+				"outputs": [
+					{
+						"name": "success",
+						"type": "felt"
+					}
+				],
+				"type": "function"
+			},
+			{
+				"inputs": [
+					{
+						"name": "spender",
+						"type": "felt"
+					},
+					{
+						"name": "amount",
+						"type": "Uint256"
+					}
+				],
+				"name": "approve",
+				"outputs": [
+					{
+						"name": "success",
+						"type": "felt"
+					}
+				],
+				"type": "function"
+			},
+			{
+				"inputs": [
+					{
+						"name": "spender",
+						"type": "felt"
+					},
+					{
+						"name": "added_value",
+						"type": "Uint256"
+					}
+				],
+				"name": "increaseAllowance",
+				"outputs": [
+					{
+						"name": "success",
+						"type": "felt"
+					}
+				],
+				"type": "function"
+			},
+			{
+				"inputs": [
+					{
+						"name": "spender",
+						"type": "felt"
+					},
+					{
+						"name": "subtracted_value",
+						"type": "Uint256"
+					}
+				],
+				"name": "decreaseAllowance",
+				"outputs": [
+					{
+						"name": "success",
+						"type": "felt"
+					}
+				],
+				"type": "function"
+			},
+			{
+				"inputs": [
+					{
+						"name": "recipient",
+						"type": "felt"
+					},
+					{
+						"name": "amount",
+						"type": "Uint256"
+					}
+				],
+				"name": "permissionedMint",
+				"outputs": [],
+				"type": "function"
+			},
+			{
+				"inputs": [
+					{
+						"name": "account",
+						"type": "felt"
+					},
+					{
+						"name": "amount",
+						"type": "Uint256"
+					}
+				],
+				"name": "permissionedBurn",
+				"outputs": [],
+				"type": "function"
 			}
 		]
 	}

@@ -1,7 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import { UnknownClassError } from "@atalaya/registry";
+import { gzipSync } from "node:zlib";
+import {
+	createClassRegistry,
+	PROXY_SLOTS,
+	UnknownClassError,
+} from "@atalaya/registry";
 import { StorageError } from "./events";
 import {
+	cairo0Block,
 	cairo0Events,
 	cairo0Header,
 	cairo0Registry,
@@ -20,6 +26,15 @@ const STRK =
 	"0x4718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d";
 const TRANSFER =
 	"0x99cd8bde557814842a3121e8ddfd433a539b8c9f14bf31ebf108d12e6196e9";
+const ETH = "0x49d36570d4e46f48e99674bd3fcc84644ddd6b96f7c741b1562b82f9e004dc7";
+/** The StarkGate proxy class of ETH, which stores its implementation as an address. */
+const ETH_PROXY_CLASS =
+	"0xd0e183745e9dae3e4e78a8ffedcce0903fc4900beace4e0abf192d4c202da3";
+/** The ETH implementation contract and its class at block 60000. */
+const ETH_IMPLEMENTATION =
+	"0x48624e084dc68d82076582219c7ed8cb0910c01746cca3cd72a28ecfe07e42d";
+const STARKGATE_ERC20 =
+	"0x2760f25d5a4fb2bdde5f561fd0b44a3dee78c28903577d37d669939d97036a0";
 
 const decodeStrk = (events = strkEvents, cache = fixtureCache()) =>
 	decodeEvents({
@@ -62,6 +77,7 @@ describe("STRK events around its upgrade (blocks 8987784 to 8987786)", () => {
 			eventIndex: 13,
 			contractAddress: STRK,
 			classHash: strkUpgrade.oldClassHash,
+			implementationClassHash: null,
 			eventName: "src::strk::erc20_lockable::ERC20Lockable::Transfer",
 			eventPath: ["Transfer"],
 			keys: [TRANSFER],
@@ -86,6 +102,7 @@ describe("STRK events around its upgrade (blocks 8987784 to 8987786)", () => {
 		for (const row of rows) {
 			expect(row).toMatchObject({
 				classHash: null,
+				implementationClassHash: null,
 				eventName: null,
 				eventPath: null,
 				decoded: null,
@@ -157,6 +174,7 @@ describe("Cairo 0 classes", () => {
 					"0x49d36570d4e46f48e99674bd3fcc84644ddd6b96f7c741b1562b82f9e004dc7",
 				classHash:
 					"0xd0e183745e9dae3e4e78a8ffedcce0903fc4900beace4e0abf192d4c202da3",
+				implementationClassHash: null,
 				eventName: "governor_nominated",
 				eventPath: [],
 				keys: [
@@ -174,11 +192,17 @@ describe("Cairo 0 classes", () => {
 		]);
 	});
 
-	test("DAI rows are ok and ETH Transfer rows are unresolved_proxy (block 60000, tx 0x659efd2d...39c5)", async () => {
+	test("DAI rows are ok and ETH Transfer rows decode with the class of the ETH implementation contract (block 60000, tx 0x659efd2d...39c5)", async () => {
+		const registry = cairo0Registry();
+		for (const [address, classHash] of Object.entries(
+			cairo0Block.classHashes,
+		)) {
+			expect(registry.classHashAt(address, 60000)).toBe(classHash);
+		}
 		const rows = await decodeEvents({
 			headers: [cairo0Header],
 			events: cairo0Events,
-			registry: cairo0Registry,
+			registry,
 			cache: fixtureCache(),
 		});
 		const DAI =
@@ -189,6 +213,8 @@ describe("Cairo 0 classes", () => {
 			"0x6647e4014f073df9869e288f8a958a094564275f2ab48d2e7c8554990891fd2";
 		const MYSWAP =
 			"0x10884171baf1914edc28d7afb619b40a4051cfae78a094a55d230f19e944a28";
+		const SEQUENCER =
+			"0x1176a1bd84444c89232ec27754698e5d2e7e1a7f1539f12027f28b23ec9f3d8";
 		const block = {
 			blockNumber: 60000,
 			blockHash:
@@ -204,6 +230,7 @@ describe("Cairo 0 classes", () => {
 			contractAddress: DAI,
 			classHash:
 				"0x1cb96b938da26c060d5fd807eef8b580c49490926393a5eeb408a89f84b9b46",
+			implementationClassHash: null,
 			eventPath: [],
 			data: [ACCOUNT, MYSWAP, "0x76484e20ed8b58a1", "0x0"],
 			decodeStatus: "ok" as const,
@@ -212,14 +239,13 @@ describe("Cairo 0 classes", () => {
 		const eth = {
 			...block,
 			contractAddress: ETH,
-			classHash:
-				"0xd0e183745e9dae3e4e78a8ffedcce0903fc4900beace4e0abf192d4c202da3",
-			eventName: null,
-			eventPath: null,
+			classHash: ETH_PROXY_CLASS,
+			implementationClassHash: STARKGATE_ERC20,
+			eventName: "Transfer",
+			eventPath: [],
 			keys: [TRANSFER],
-			decoded: null,
-			decodeStatus: "unresolved_proxy" as const,
-			decodeError: `selector ${TRANSFER} matches no event in the abi`,
+			decodeStatus: "ok" as const,
+			decodeError: null,
 		};
 		expect(rows).toEqual([
 			{
@@ -242,16 +268,13 @@ describe("Cairo 0 classes", () => {
 				...eth,
 				eventIndex: 2,
 				data: [MYSWAP, ACCOUNT, "0x10a12afbc3ef7c", "0x0"],
+				decoded: `{"from_":"${MYSWAP}","to":"${ACCOUNT}","value":"0x10a12afbc3ef7c"}`,
 			},
 			{
 				...eth,
 				eventIndex: 3,
-				data: [
-					ACCOUNT,
-					"0x1176a1bd84444c89232ec27754698e5d2e7e1a7f1539f12027f28b23ec9f3d8",
-					"0x15fa091f5446e",
-					"0x0",
-				],
+				data: [ACCOUNT, SEQUENCER, "0x15fa091f5446e", "0x0"],
+				decoded: `{"from_":"${ACCOUNT}","to":"${SEQUENCER}","value":"0x15fa091f5446e"}`,
 			},
 		]);
 	});
@@ -264,13 +287,149 @@ describe("Cairo 0 classes", () => {
 		const [row] = await decodeEvents({
 			headers: [cairo0Header],
 			events: [{ ...transfer, keys: ["0x1"] }],
-			registry: cairo0Registry,
+			registry: cairo0Registry(),
 			cache: fixtureCache(),
 		});
 		expect(row).toMatchObject({
 			decodeStatus: "unknown_event",
 			decodeError: "selector 0x1 matches no event in the abi",
 		});
+	});
+});
+
+describe("ETH Transfer rows of block 60000 through the proxy (synthetic registries and classes)", () => {
+	const IMPL_ADDRESS = `0x${(PROXY_SLOTS.get("impl_address") as bigint).toString(16)}`;
+	const transfers = cairo0Events.filter((event) => event.fromAddress === ETH);
+
+	/**
+	 * A registry from block 60000 with ETH seeded with `implAddress`, the implementation contract
+	 * seeded with `implementationClass`, and block 60000 writing `written` to ETH's slot if given.
+	 */
+	function registry(
+		implAddress: string,
+		implementationClass = STARKGATE_ERC20,
+		written?: string,
+	) {
+		const registry = createClassRegistry({ fromBlock: 60000 });
+		registry.seed(ETH, ETH_PROXY_CLASS, { [IMPL_ADDRESS]: implAddress });
+		registry.seed(ETH_IMPLEMENTATION, implementationClass);
+		registry.apply(60000, {
+			blockHash: 1n,
+			oldRoot: 0n,
+			newRoot: 1n,
+			deployedContracts: [],
+			replacedClasses: [],
+			proxySlotWrites:
+				written === undefined
+					? []
+					: [
+							{
+								address: BigInt(ETH),
+								key: BigInt(IMPL_ADDRESS),
+								value: BigInt(written),
+							},
+						],
+		});
+		return registry;
+	}
+
+	const decode = (
+		options: Pick<Parameters<typeof decodeEvents>[0], "registry"> &
+			Partial<Pick<Parameters<typeof decodeEvents>[0], "cache">>,
+	) =>
+		decodeEvents({
+			headers: [cairo0Header],
+			events: transfers,
+			cache: fixtureCache(),
+			...options,
+		});
+
+	/** A cache whose ETH proxy class has `program` instead of the recorded one. */
+	function withProxyProgram(program: string) {
+		const cache = fixtureCache();
+		return {
+			async get(classHash: string) {
+				const contractClass = await cache.get(classHash);
+				return classHash === ETH_PROXY_CLASS
+					? { ...(contractClass as object), program }
+					: contractClass;
+			},
+		};
+	}
+
+	test("the recorded slot value decodes both rows as Transfer", async () => {
+		const rows = await decode({ registry: registry(ETH_IMPLEMENTATION) });
+		expect(
+			rows.map((row) => [row.eventName, row.implementationClassHash]),
+		).toEqual([
+			["Transfer", STARKGATE_ERC20],
+			["Transfer", STARKGATE_ERC20],
+		]);
+	});
+
+	test("an implementation written in the block is ambiguous_class, with the proxy class kept", async () => {
+		const rows = await decode({
+			registry: registry("0x1", STARKGATE_ERC20, ETH_IMPLEMENTATION),
+		});
+		for (const row of rows) {
+			expect(row).toMatchObject({
+				classHash: ETH_PROXY_CLASS,
+				implementationClassHash: null,
+				decoded: null,
+				decodeStatus: "ambiguous_class",
+				decodeError: `implementation of ${ETH} changed in block 60000: 0x1 before the change, ${ETH_IMPLEMENTATION} after`,
+			});
+		}
+	});
+
+	test("a zero slot is unresolved_proxy", async () => {
+		const [row] = await decode({ registry: registry("0x0") });
+		expect(row).toMatchObject({
+			classHash: ETH_PROXY_CLASS,
+			implementationClassHash: null,
+			decodeStatus: "unresolved_proxy",
+			decodeError: `proxy ${ETH} has no implementation in impl_address at block 60000`,
+		});
+	});
+
+	test("an implementation that is itself a proxy is not followed", async () => {
+		const [row] = await decode({
+			registry: registry(ETH_IMPLEMENTATION, ETH_PROXY_CLASS),
+		});
+		expect(row).toMatchObject({
+			classHash: ETH_PROXY_CLASS,
+			implementationClassHash: ETH_PROXY_CLASS,
+			decoded: null,
+			decodeStatus: "unresolved_proxy",
+			decodeError: `implementation ${ETH_PROXY_CLASS} is itself a proxy, which is not followed`,
+		});
+	});
+
+	test("a proxy of no known family is unresolved_proxy", async () => {
+		const program = gzipSync(
+			Buffer.from(JSON.stringify({ identifiers: {} })),
+		).toString("base64");
+		const [row] = await decode({
+			registry: registry(ETH_IMPLEMENTATION),
+			cache: withProxyProgram(program),
+		});
+		expect(row).toMatchObject({
+			classHash: ETH_PROXY_CLASS,
+			implementationClassHash: null,
+			decodeStatus: "unresolved_proxy",
+			decodeError: `proxy class ${ETH_PROXY_CLASS} is not of a known proxy family`,
+		});
+	});
+
+	test("a proxy program that cannot be read is decode_error on every row, not cached as unknown", async () => {
+		const rows = await decode({
+			registry: registry(ETH_IMPLEMENTATION),
+			cache: withProxyProgram("not gzip"),
+		});
+		expect(rows.map((row) => [row.decodeStatus, row.decodeError])).toEqual([
+			["decode_error", "Cairo 0 program is not base64 gzip JSON"],
+			["decode_error", "Cairo 0 program is not base64 gzip JSON"],
+		]);
 	});
 });
 
@@ -364,7 +523,10 @@ describe("input that would make a row wrong", () => {
 			decodeEvents({
 				headers: strkHeaders,
 				events: [first],
-				registry: { classHashForEvent: () => undefined },
+				registry: {
+					classHashForEvent: () => undefined,
+					implementationForEvent: () => undefined,
+				},
 				cache: fixtureCache(),
 			}),
 		).rejects.toThrow(`${STRK} has no class at block 8987784`);

@@ -11,6 +11,8 @@ import {
 	AmbiguousClassError,
 	type ClassCache,
 	type ClassRegistry,
+	type ProxyLayout,
+	proxyLayout,
 } from "@atalaya/registry";
 import { type BlockHeader, type EmittedEvent, StorageError } from "./events";
 
@@ -18,12 +20,20 @@ import { type BlockHeader, type EmittedEvent, StorageError } from "./events";
  * Why a row has no decoded value, or `ok` when it has one:
  *
  * - `ambiguous_class`: the contract replaced its class in this block, so either class could have
- *   emitted the event. `class_hash` is null.
- * - `unresolved_proxy`: no event of the class matches the selector, and the class is a Cairo 0
- *   proxy (it has a raw `__default__` entry point). The event was emitted by the implementation
- *   the proxy forwards to, whose class is not resolved yet (#20).
- * - `unknown_event`: no event of the class matches the selector, and the class is not a proxy.
- * - `decode_error`: the felts do not fit the matched event, or the class ABI is malformed.
+ *   emitted the event, and `class_hash` is null. Or the contract is a Cairo 0 proxy whose
+ *   implementation changed in this block, and `class_hash` is the proxy class. This includes the
+ *   deploy block of every proxy, by design: the merged state diff hides intermediate writes, and
+ *   Braavos writes its implementation twice in its deploy transaction (block 59990, tx
+ *   0x38fdaafd...dd5), so implementation events of Argent and Braavos accounts in their deploy
+ *   block are never decoded.
+ * - `unresolved_proxy`: no event of the class matches the selector, the class is a Cairo 0 proxy
+ *   (it has a raw `__default__` entry point), and the implementation it forwards to cannot be
+ *   used: its layout is not a known proxy family, its implementation slot is zero, or the
+ *   implementation is itself a proxy, which is not followed. `decode_error` says which.
+ * - `unknown_event`: no event of the class, or of the implementation of a proxy, matches the
+ *   selector.
+ * - `decode_error`: the felts do not fit the matched event, or a class ABI or proxy program is
+ *   malformed.
  */
 export type DecodeStatus =
 	| "ok"
@@ -44,7 +54,13 @@ export interface EventRow {
 	transactionIndex: number;
 	eventIndex: number;
 	contractAddress: string;
+	/** The class of the contract at this block, as `starknet_getClassHashAt` returns it. */
 	classHash: string | null;
+	/**
+	 * The implementation class of a Cairo 0 proxy, set only on rows decoded, or failed to decode,
+	 * with its ABI.
+	 */
+	implementationClassHash: string | null;
 	eventName: string | null;
 	eventPath: string[] | null;
 	keys: string[];
@@ -60,11 +76,17 @@ export interface DecodeEventsOptions {
 	headers: readonly BlockHeader[];
 	events: readonly EmittedEvent[];
 	/** Must have applied the state updates of every block the events come from. */
-	registry: Pick<ClassRegistry, "classHashForEvent">;
+	registry: Pick<ClassRegistry, "classHashForEvent" | "implementationForEvent">;
 	cache: Pick<ClassCache, "get">;
 }
 
 type ClassAbi = { abi: Abi } | { status: "decode_error"; error: string };
+
+interface Classes {
+	abiOf(classHash: string): Promise<ClassAbi>;
+	/** The proxy layout of a Cairo 0 class; rejects with `DecodeError` on a malformed program. */
+	layoutOf(classHash: string): Promise<ProxyLayout | undefined>;
+}
 
 /**
  * Encodes decoded fields as JSON text. Bigints become hex strings, `"0x…"`, or `"-0x…"` when
@@ -98,9 +120,12 @@ export function utcDate(timestamp: number): string {
  * position, an `UnknownClassError` from the registry, a contract with no class at its block,
  * and any error of the class cache.
  *
+ * An event of a Cairo 0 proxy that its own class does not declare is decoded with the
+ * implementation class the registry resolves for that block (see `implementationForEvent`).
+ *
  * Known limit: an event emitted by code running through `library_call` carries the calling
- * contract's address, but its ABI belongs to the library class. Decoding it with the contract's
- * class gives `unknown_event` (`unresolved_proxy` for a Cairo 0 proxy), or `decode_error` when its
+ * contract's address, but its ABI belongs to the library class. Outside the proxy resolution
+ * above, decoding it with the contract's class gives `unknown_event`, or `decode_error` when its
  * selector matches an event of another layout. An implementation event whose name the proxy also
  * declares decodes with the proxy's layout. Only the exact felt count and the type bounds stand
  * between such an event and a wrong `ok`; that is a guard, not a proof. Telling these apart needs
@@ -121,23 +146,44 @@ export async function decodeEvents(
 		headers.set(header.blockNumber, header);
 	}
 
-	const abis = new Map<string, Promise<ClassAbi>>();
-	const abiOf = (classHash: string) => {
-		let pending = abis.get(classHash);
+	const contractClasses = new Map<string, Promise<unknown>>();
+	const classOf = (classHash: string) => {
+		let pending = contractClasses.get(classHash);
 		if (pending === undefined) {
-			pending = cache.get(classHash).then((contractClass): ClassAbi => {
-				try {
-					return { abi: parseClassAbi(contractClass) };
-				} catch (error) {
-					if (error instanceof DecodeError) {
-						return { status: "decode_error", error: error.message };
-					}
-					throw error;
-				}
-			});
-			abis.set(classHash, pending);
+			pending = cache.get(classHash);
+			contractClasses.set(classHash, pending);
 		}
 		return pending;
+	};
+	const abis = new Map<string, Promise<ClassAbi>>();
+	const layouts = new Map<string, Promise<ProxyLayout | undefined>>();
+	const classes: Classes = {
+		abiOf(classHash) {
+			let pending = abis.get(classHash);
+			if (pending === undefined) {
+				pending = classOf(classHash).then((contractClass): ClassAbi => {
+					try {
+						return { abi: parseClassAbi(contractClass) };
+					} catch (error) {
+						if (error instanceof DecodeError) {
+							return { status: "decode_error", error: error.message };
+						}
+						throw error;
+					}
+				});
+				abis.set(classHash, pending);
+			}
+			return pending;
+		},
+		layoutOf(classHash) {
+			let pending = layouts.get(classHash);
+			if (pending === undefined) {
+				pending = classOf(classHash).then(proxyLayout);
+				pending.catch(() => layouts.delete(classHash));
+				layouts.set(classHash, pending);
+			}
+			return pending;
+		},
 	};
 
 	const positions = new Set<string>();
@@ -170,6 +216,7 @@ export async function decodeEvents(
 			eventIndex: event.eventIndex,
 			contractAddress: event.fromAddress,
 			classHash: null,
+			implementationClassHash: null,
 			eventName: null,
 			eventPath: null,
 			keys: event.keys,
@@ -178,7 +225,7 @@ export async function decodeEvents(
 			decodeStatus: "ok",
 			decodeError: null,
 		};
-		rows.push(await decodeRow(row, event, registry, abiOf));
+		rows.push(await decodeRow(row, event, registry, classes));
 	}
 	return rows.sort(
 		(a, b) =>
@@ -192,7 +239,7 @@ async function decodeRow(
 	row: EventRow,
 	event: EmittedEvent,
 	registry: DecodeEventsOptions["registry"],
-	abiOf: (classHash: string) => Promise<ClassAbi>,
+	classes: Classes,
 ): Promise<EventRow> {
 	let classHash: string | undefined;
 	try {
@@ -215,7 +262,7 @@ async function decodeRow(
 			`${event.fromAddress} has no class at block ${event.blockNumber}`,
 		);
 	}
-	const classAbi = await abiOf(classHash);
+	const classAbi = await classes.abiOf(classHash);
 	if (!("abi" in classAbi)) {
 		return {
 			...row,
@@ -224,26 +271,127 @@ async function decodeRow(
 			decodeError: classAbi.error,
 		};
 	}
+	const decoded = decodeWith(classAbi.abi, event);
+	if (
+		!(decoded.error instanceof UnknownEventError) ||
+		!hasDefaultEntryPoint(classAbi.abi)
+	) {
+		return { ...row, classHash, ...decoded.fields };
+	}
+	return decodeThroughProxy(
+		{ ...row, classHash },
+		event,
+		classHash,
+		registry,
+		classes,
+	);
+}
+
+/** Decodes an event that a Cairo 0 proxy class does not declare with its implementation. */
+async function decodeThroughProxy(
+	row: EventRow,
+	event: EmittedEvent,
+	classHash: string,
+	registry: DecodeEventsOptions["registry"],
+	classes: Classes,
+): Promise<EventRow> {
+	const unresolved = (reason: string): EventRow => ({
+		...row,
+		decodeStatus: "unresolved_proxy",
+		decodeError: reason,
+	});
+	let layout: ProxyLayout | undefined;
 	try {
-		const decoded = decodeEvent(classAbi.abi, event);
+		layout = await classes.layoutOf(classHash);
+	} catch (error) {
+		if (!(error instanceof DecodeError)) throw error;
+		return { ...row, decodeStatus: "decode_error", decodeError: error.message };
+	}
+	if (layout === undefined) {
+		return unresolved(
+			`proxy class ${classHash} is not of a known proxy family`,
+		);
+	}
+	let implementation: string | undefined;
+	try {
+		implementation = registry.implementationForEvent(
+			event.fromAddress,
+			event.blockNumber,
+			layout,
+		);
+	} catch (error) {
+		if (error instanceof AmbiguousClassError) {
+			return {
+				...row,
+				decodeStatus: "ambiguous_class",
+				decodeError: error.message,
+			};
+		}
+		throw error;
+	}
+	if (implementation === undefined) {
+		return unresolved(
+			`proxy ${event.fromAddress} has no implementation in ${layout.storageVar} at block ${event.blockNumber}`,
+		);
+	}
+	const resolved = { ...row, implementationClassHash: implementation };
+	const implementationAbi = await classes.abiOf(implementation);
+	if (!("abi" in implementationAbi)) {
 		return {
-			...row,
-			classHash,
-			eventName: decoded.name,
-			eventPath: decoded.path,
-			decoded: encodeDecoded(decoded.fields),
+			...resolved,
+			decodeStatus: implementationAbi.status,
+			decodeError: implementationAbi.error,
+		};
+	}
+	const decoded = decodeWith(implementationAbi.abi, event);
+	if (
+		decoded.error instanceof UnknownEventError &&
+		hasDefaultEntryPoint(implementationAbi.abi)
+	) {
+		return {
+			...unresolved(
+				`implementation ${implementation} is itself a proxy, which is not followed`,
+			),
+			implementationClassHash: implementation,
+		};
+	}
+	return { ...resolved, ...decoded.fields };
+}
+
+/** The decoded fields of an event, or its status and the `DecodeError` that stopped it. */
+function decodeWith(
+	abi: Abi,
+	event: EmittedEvent,
+): {
+	fields: Pick<
+		EventRow,
+		"eventName" | "eventPath" | "decoded" | "decodeStatus" | "decodeError"
+	>;
+	error?: DecodeError;
+} {
+	try {
+		const decoded = decodeEvent(abi, event);
+		return {
+			fields: {
+				eventName: decoded.name,
+				eventPath: decoded.path,
+				decoded: encodeDecoded(decoded.fields),
+				decodeStatus: "ok",
+				decodeError: null,
+			},
 		};
 	} catch (error) {
 		if (!(error instanceof DecodeError)) throw error;
 		return {
-			...row,
-			classHash,
-			decodeStatus: !(error instanceof UnknownEventError)
-				? "decode_error"
-				: hasDefaultEntryPoint(classAbi.abi)
-					? "unresolved_proxy"
-					: "unknown_event",
-			decodeError: error.message,
+			fields: {
+				eventName: null,
+				eventPath: null,
+				decoded: null,
+				decodeStatus:
+					error instanceof UnknownEventError ? "unknown_event" : "decode_error",
+				decodeError: error.message,
+			},
+			error,
 		};
 	}
 }
