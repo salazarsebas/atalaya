@@ -171,7 +171,7 @@ WHERE date = DATE '2023-05-21'
 	AND contract_address = '0xda114221cb83fa859dbdb4c44beeaa0bb37c7537ad5ae66fe5e0efd20e6eb3';
 ```
 
-On the recorded mainnet data the plan reads `Scanning Files: 1/4`, lists the single file it read, and leaves out the ETH file of the same date.
+The plan reads `Scanning Files: 1/N`, where N is the number of files in the dataset, and lists the single file it read: neither the ETH file of the same date nor a DAI file of another date is opened.
 
 ## Querying the dataset in the browser
 

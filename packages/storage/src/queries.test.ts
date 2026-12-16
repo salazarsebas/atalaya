@@ -72,12 +72,13 @@ function syntheticRow(
 	blockNumber: number,
 	eventIndex: number,
 	fields: Record<string, bigint>,
+	timestamp = SYNTHETIC_TIMESTAMP,
 ): EventRow {
 	return {
 		blockNumber,
 		blockHash: "0x1",
-		blockTimestamp: SYNTHETIC_TIMESTAMP,
-		date: utcDate(SYNTHETIC_TIMESTAMP),
+		blockTimestamp: timestamp,
+		date: utcDate(timestamp),
 		transactionHash: "0x2",
 		transactionIndex: 0,
 		eventIndex,
@@ -117,8 +118,22 @@ async function open(directory: string) {
 		(await connection.runAndReadAll(query)).getRowObjectsJson();
 }
 
+/**
+ * Synthetic rows of STRK and DAI one day after their mainnet rows, and of ETH on the STRK date,
+ * so that dropping either the date or the contract filter of a query changes which files it reads.
+ */
+const neighbourRows = [
+	syntheticRow(STRK, 9000000, 0, { value: 1n }, Date.UTC(2026, 3, 21) / 1000),
+	syntheticRow(DAI, 60001, 0, { value: 1n }, Date.UTC(2023, 4, 22) / 1000),
+	syntheticRow(ETH, 9000000, 1, { value: 1n }, Date.UTC(2026, 3, 20) / 1000),
+];
+const STRK_NEIGHBOUR_FILE = `date=2026-04-21/contract_address=${STRK}/60001-9000000.parquet`;
+const ETH_NEIGHBOUR_FILE = `date=2026-04-20/contract_address=${ETH}/60001-9000000.parquet`;
+const DAI_NEIGHBOUR_FILE = `date=2023-05-22/contract_address=${DAI}/60001-9000000.parquet`;
+
 let mainnet: Awaited<ReturnType<typeof open>>;
 let synthetic: Awaited<ReturnType<typeof open>>;
+let neighbours: Awaited<ReturnType<typeof open>>;
 
 beforeAll(async () => {
 	root = await mkdtemp(join(tmpdir(), "atalaya-queries-"));
@@ -126,6 +141,27 @@ beforeAll(async () => {
 	await writeEvents(data, { fromBlock: 8987784, toBlock: 8987786 }, strkRows);
 	await writeEvents(data, { fromBlock: 2678, toBlock: 2678 }, ethRows);
 	await writeEvents(data, { fromBlock: 60000, toBlock: 60000 }, cairo0Rows);
+	const withNeighbours = join(root, "neighbours", "data");
+	await writeEvents(
+		withNeighbours,
+		{ fromBlock: 8987784, toBlock: 8987786 },
+		strkRows,
+	);
+	await writeEvents(
+		withNeighbours,
+		{ fromBlock: 2678, toBlock: 2678 },
+		ethRows,
+	);
+	await writeEvents(
+		withNeighbours,
+		{ fromBlock: 60000, toBlock: 60000 },
+		cairo0Rows,
+	);
+	await writeEvents(
+		withNeighbours,
+		{ fromBlock: 60001, toBlock: 9000000 },
+		neighbourRows,
+	);
 	await writeEvents(
 		join(root, "synthetic", "data"),
 		{ fromBlock: 1, toBlock: 2 },
@@ -133,6 +169,7 @@ beforeAll(async () => {
 	);
 	mainnet = await open(join(root, "mainnet"));
 	synthetic = await open(join(root, "synthetic"));
+	neighbours = await open(join(root, "neighbours"));
 });
 
 afterAll(async () => {
@@ -354,17 +391,32 @@ describe("signed", () => {
 const plan = (rows: Record<string, unknown>[]) =>
 	rows.map((row) => String(row.explain_value)).join("\n");
 
-test("pruning reads only the DAI file of 2023-05-21", async () => {
-	const text = plan(await mainnet(sql("pruning")));
-	expect(text).toContain("Scanning Files: 1/4");
+test("pruning reads only the DAI file of 2023-05-21, not ETH on that date nor DAI on the next", async () => {
+	expect(
+		await neighbours(
+			"SELECT DISTINCT date, contract_address FROM events ORDER BY ALL",
+		),
+	).toEqual([
+		{ date: "2022-06-13", contract_address: ETH },
+		{ date: "2023-05-21", contract_address: ETH },
+		{ date: "2023-05-21", contract_address: DAI },
+		{ date: "2023-05-22", contract_address: DAI },
+		{ date: "2026-04-20", contract_address: STRK },
+		{ date: "2026-04-20", contract_address: ETH },
+		{ date: "2026-04-21", contract_address: STRK },
+	]);
+	const text = plan(await neighbours(sql("pruning")));
+	expect(text).toContain("Scanning Files: 1/7");
 	expect(text).toContain(DAI_FILE);
 	expect(text).not.toContain(ETH_60000_FILE);
+	expect(text).not.toContain(DAI_NEIGHBOUR_FILE);
 });
 
-test("browser reads the STRK rows from a list of files and prunes the other three", async () => {
-	const directory = join(root, "mainnet", "data");
+test("browser reads the STRK rows of 2026-04-20 from a list of files and prunes the other six", async () => {
+	const directory = join(root, "neighbours", "data");
 	const files = await datasetFiles(directory);
-	expect(files).toHaveLength(4);
+	expect(files).toHaveLength(7);
+	expect(files).toContain(STRK_NEIGHBOUR_FILE);
 	const instance = await DuckDBInstance.create(":memory:");
 	instances.push(instance);
 	const query = await instance.connect();
@@ -385,6 +437,8 @@ test("browser reads the STRK rows from a list of files and prunes the other thre
 			await query.runAndReadAll(`EXPLAIN ANALYZE ${sql("browser")}`)
 		).getRowObjectsJson(),
 	);
-	expect(text).toContain("Scanning Files: 1/4");
+	expect(text).toContain("Scanning Files: 1/7");
 	expect(text).toContain(STRK_FILE);
+	expect(text).not.toContain(STRK_NEIGHBOUR_FILE);
+	expect(text).not.toContain(ETH_NEIGHBOUR_FILE);
 });
