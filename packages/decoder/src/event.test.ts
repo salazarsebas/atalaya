@@ -35,6 +35,8 @@ const events = await fixture<{
 	daiApproval: EmittedEvent;
 	daiTransfer: EmittedEvent;
 	argentExecuted: EmittedEvent;
+	jediswapSwap: EmittedEvent;
+	jediswapTransfer: EmittedEvent;
 }>("mainnet-events.json");
 
 /** STRK token, class 0x2e77ee61...98fc, recorded at block 19559000. */
@@ -52,6 +54,10 @@ const cairo0 = await fixture<
 const dai = parseCairo0Abi(cairo0.dai.abi);
 /** Argent account implementation, class 0x33434ad8...abe2, behind the proxy 0x055e85e0...c860. */
 const argent = parseCairo0Abi(cairo0.argentAccount.abi);
+/** JediSwap V1 pair 0x04d0390b...db6a, implementation class 0x2b39bc3f...0d3b, which declares Transfer and Approval twice. */
+const jediswapPair = parseCairo0Abi(
+	(await fixture<{ abi: unknown[] }>("jediswap-v1-pair.json")).abi,
+);
 
 const ERC20 = "openzeppelin_token::erc20::erc20::ERC20Component";
 
@@ -142,6 +148,45 @@ describe("mainnet events", () => {
 				response: [1n, 0x18cbbba4f82a23n, 0n],
 			},
 		});
+	});
+
+	test("Cairo 0 JediSwap V1 pair Swap, declared once in a class that repeats other names (block 19589730, tx 0x6f76c495...b041, event 5)", () => {
+		const account =
+			0x3c34c0ba7711888d6a2f96012e74e94dac01dcdce750775085b95870abffb43n;
+		expect(decodeEvent(jediswapPair, events.jediswapSwap)).toEqual({
+			name: "Swap",
+			path: [],
+			fields: {
+				sender: account,
+				amount0In: 0n,
+				amount1In: 0x32c9805n,
+				amount0Out: 0x89ef18918e9351n,
+				amount1Out: 0n,
+				to: account,
+			},
+		});
+	});
+
+	test("Cairo 0 JediSwap V1 pair Transfer, declared twice, does not decode (block 19506358, tx 0x2142ffbd...1483, event 3)", () => {
+		let thrown: unknown;
+		try {
+			decodeEvent(jediswapPair, events.jediswapTransfer);
+		} catch (error) {
+			thrown = error;
+		}
+		expect(thrown).toBeInstanceOf(DecodeError);
+		expect(thrown).not.toBeInstanceOf(UnknownEventError);
+		expect((thrown as DecodeError).message).toBe(
+			"event Transfer is declared 2 times in the abi, so its fields are ambiguous",
+		);
+	});
+
+	test("a Cairo 0 abi whose only event is declared twice is still a Cairo 0 abi (synthetic: the block 19506358 Transfer)", () => {
+		const transfer = { type: "event", name: "Transfer", keys: [], data: [] };
+		const abi = parseCairo0Abi([transfer, transfer]);
+		expect(() => decodeEvent(abi, events.jediswapTransfer)).toThrow(
+			"event Transfer is declared 2 times in the abi, so its fields are ambiguous",
+		);
 	});
 
 	test("a Cairo 0 event with a key beyond its selector does not decode (synthetic: block 60000 DAI Transfer plus a key)", () => {

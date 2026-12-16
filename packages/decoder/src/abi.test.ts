@@ -332,9 +332,15 @@ describe("parseAbi rejects", () => {
 		).toThrow("duplicate type my::T");
 	});
 
-	test("duplicate event names", () => {
+	test("duplicate event names, unlike Cairo 0", () => {
 		const event = { type: "event", name: "E", kind: "struct", members: [] };
 		expect(() => parseAbi([event, event])).toThrow("duplicate event E");
+		expect(() =>
+			parseAbi([
+				{ type: "event", name: "Transfer", inputs: [] },
+				{ type: "event", name: "Transfer", inputs: [] },
+			]),
+		).toThrow("duplicate event Transfer");
 	});
 
 	test("duplicate function names, identical or across interfaces", () => {

@@ -69,6 +69,14 @@ export interface Abi {
 	/** Functions, L1 handlers and the constructor, including those declared inside interfaces, keyed by name. */
 	functions: ReadonlyMap<string, AbiFunction>;
 	events: ReadonlyMap<string, AbiEvent>;
+	/**
+	 * Cairo 0 only: event names the ABI declares more than once, with the number
+	 * of declarations. These names are absent from `events`. A Cairo 0 event is
+	 * keyed by the selector of its name alone, so the declarations share one
+	 * selector and nothing in an emitted event tells which one it follows. Always
+	 * empty for a Sierra ABI, which rejects a repeated event name.
+	 */
+	ambiguousEvents: ReadonlyMap<string, number>;
 	structs: ReadonlyMap<string, AbiStruct>;
 	enums: ReadonlyMap<string, AbiEnum>;
 	interfaces: ReadonlyMap<string, AbiInterface>;
@@ -163,6 +171,7 @@ class AbiBuilder {
 		return {
 			functions: this.functions,
 			events: this.events,
+			ambiguousEvents: new Map(),
 			structs: this.structs,
 			enums: this.enums,
 			interfaces: this.interfaces,
