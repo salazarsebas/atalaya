@@ -1,3 +1,12 @@
+export type {
+	DexExclusionReason,
+	DexProtocol,
+	DexTrade,
+	DexTrades,
+	DexTradesOptions,
+	ExcludedDexEvent,
+} from "./dex";
+export { dexTrades } from "./dex";
 export { adjustAmount, TableError } from "./shared";
 export type {
 	ExcludedStakingEvent,
