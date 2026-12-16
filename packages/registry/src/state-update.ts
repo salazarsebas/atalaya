@@ -1,4 +1,5 @@
 import { type RpcClient, RpcError, toFelt } from "@atalaya/decoder";
+import { isProxySlot } from "./proxy";
 
 /** An address bound to a class in one block, from `deployed_contracts` or `replaced_classes`. */
 export interface ClassBinding {
@@ -6,12 +7,22 @@ export interface ClassBinding {
 	classHash: bigint;
 }
 
+/** The value of a storage key of an address at the end of one block. */
+export interface StorageWrite {
+	address: bigint;
+	key: bigint;
+	value: bigint;
+}
+
 /**
- * The parts of a closed block's `starknet_getStateUpdate` result that bind addresses to classes.
+ * The parts of a closed block's `starknet_getStateUpdate` result that bind addresses to classes,
+ * directly or through a Cairo 0 proxy.
  *
  * `declared_classes` and `deprecated_declared_classes` are not kept: declaring a class binds it to
- * no address. `migrated_compiled_classes`, `storage_diffs` and `nonces` do not change any address's
- * class hash either.
+ * no address. `migrated_compiled_classes` and `nonces` do not change any address's class hash
+ * either. Of `storage_diffs`, only the writes to the implementation slots of known proxy families
+ * (`PROXY_SLOTS`) are kept, for every address: which contracts are proxies is only known from
+ * their class.
  */
 export interface StateUpdate {
 	blockHash: bigint;
@@ -19,6 +30,7 @@ export interface StateUpdate {
 	newRoot: bigint;
 	deployedContracts: ClassBinding[];
 	replacedClasses: ClassBinding[];
+	proxySlotWrites: StorageWrite[];
 }
 
 function field(object: Record<string, unknown>, key: string): bigint {
@@ -29,24 +41,39 @@ function field(object: Record<string, unknown>, key: string): bigint {
 	return toFelt(value);
 }
 
+function entries(value: unknown, what: string): Record<string, unknown>[] {
+	if (!Array.isArray(value)) {
+		throw new RpcError(`state update has no ${what} list`);
+	}
+	return value.map((entry: unknown) => {
+		if (typeof entry !== "object" || entry === null) {
+			throw new RpcError(`state update has a malformed ${what} entry`);
+		}
+		return entry as Record<string, unknown>;
+	});
+}
+
 function bindings(
 	diff: Record<string, unknown>,
 	key: string,
 	addressKey: string,
 ): ClassBinding[] {
-	const list = diff[key];
-	if (!Array.isArray(list)) {
-		throw new RpcError(`state update has no ${key} list`);
-	}
-	return list.map((entry: unknown) => {
-		if (typeof entry !== "object" || entry === null) {
-			throw new RpcError(`state update has a malformed ${key} entry`);
-		}
-		const binding = entry as Record<string, unknown>;
-		return {
-			address: field(binding, addressKey),
-			classHash: field(binding, "class_hash"),
-		};
+	return entries(diff[key], key).map((binding) => ({
+		address: field(binding, addressKey),
+		classHash: field(binding, "class_hash"),
+	}));
+}
+
+function proxySlotWrites(diff: Record<string, unknown>): StorageWrite[] {
+	return entries(diff.storage_diffs, "storage_diffs").flatMap((contract) => {
+		const address = field(contract, "address");
+		return entries(contract.storage_entries, "storage_entries")
+			.map((entry) => ({
+				address,
+				key: field(entry, "key"),
+				value: field(entry, "value"),
+			}))
+			.filter((write) => isProxySlot(write.key));
 	});
 }
 
@@ -74,6 +101,7 @@ export function parseStateUpdate(result: unknown): StateUpdate {
 			"replaced_classes",
 			"contract_address",
 		),
+		proxySlotWrites: proxySlotWrites(stateDiff),
 	};
 }
 

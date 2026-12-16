@@ -64,7 +64,12 @@ const AMOUNT = 0xd02ab486cedc0000n;
  */
 const cairo0 = await fixture<
 	Record<
-		"dai" | "argentAccount" | "argentProxy" | "starkgateProxy" | "ozProxy",
+		| "dai"
+		| "argentAccount"
+		| "argentProxy"
+		| "starkgateProxy"
+		| "ozProxy"
+		| "starkgateErc20",
 		{ address: string; classHash: string; abi: unknown[] }
 	>
 >("cairo0-classes.json");
@@ -85,6 +90,8 @@ const cairo0Abis = new Map<bigint, Abi>([
 	[MYSWAP, parseCairo0Abi(cairo0.ozProxy.abi)],
 ]);
 const cairo0Abi = (to: bigint) => cairo0Abis.get(to) ?? null;
+/** The StarkGate ERC20, class 0x2760f25d...36a0, the implementation of USDC at block 60000. */
+const starkgateErc20 = parseCairo0Abi(cairo0.starkgateErc20.abi);
 
 const abis = new Map<bigint, Abi>([
 	[STRK, strk],
@@ -174,6 +181,35 @@ describe("mainnet multicalls", () => {
 				inputs: null,
 			},
 		]);
+	});
+
+	test("Cairo 0 approve through the USDC proxy decoded with its implementation, the mySwap swap kept raw without one (block 60000, tx 0x35fe1d2a...fd55)", () => {
+		const tx = txs.legacyMulticall;
+		const asked: bigint[] = [];
+		const implementationOf = (to: bigint) => {
+			asked.push(to);
+			return to === USDC ? starkgateErc20 : null;
+		};
+		const calls = decodeExecute(
+			tx.calldata,
+			"legacy",
+			cairo0Abi,
+			implementationOf,
+		);
+		expect(calls.map((call) => [call.function, call.inputs])).toEqual([
+			["approve", { spender: MYSWAP, amount: 0xc0a1bbn }],
+			[null, null],
+		]);
+		expect(asked).toEqual([USDC, MYSWAP]);
+	});
+
+	test("implementationOf is not asked for targets that are not proxies (block 60000, tx 0x659efd2d...39c5)", () => {
+		const asked: bigint[] = [];
+		decodeExecute(txs.cairo0Multicall.calldata, "legacy", cairo0Abi, (to) => {
+			asked.push(to);
+			return null;
+		});
+		expect(asked).toEqual([MYSWAP]);
 	});
 
 	test("the current layout rejects the legacy multicall (block 60000, tx 0x35fe1d2a...fd55)", () => {
@@ -281,6 +317,29 @@ describe("decodeCall", () => {
 		to: STRK,
 		selector: selector(name),
 		calldata,
+	});
+
+	test("a proxy selector decodes with the implementation, which is not followed when it is a proxy too (synthetic: USDC transfer, block 60000)", () => {
+		const usdc = cairo0Abis.get(USDC) ?? null;
+		const transfer = {
+			to: USDC,
+			selector: selector("transfer"),
+			calldata: [DAI, 5n, 0n],
+		};
+		expect(decodeCall(usdc, transfer, starkgateErc20)).toMatchObject({
+			function: "transfer",
+			inputs: { recipient: DAI, amount: 5n },
+		});
+		expect(decodeCall(usdc, transfer)).toMatchObject({ function: null });
+		const nested = cairo0Abis.get(MYSWAP) ?? null;
+		expect(decodeCall(usdc, transfer, nested)).toEqual({
+			...transfer,
+			function: null,
+			inputs: null,
+		});
+		expect(() =>
+			decodeCall(usdc, { ...transfer, selector: 1n }, starkgateErc20),
+		).toThrow(UnknownFunctionError);
 	});
 
 	test("rejects a selector the abi does not declare", () => {
@@ -408,6 +467,17 @@ describe("executeLayout", () => {
 	test("Cairo 0: the Argent implementation and its proxy are legacy (block 60000)", () => {
 		expect(executeLayout(cairo0Class(cairo0.argentAccount.abi))).toBe("legacy");
 		expect(executeLayout(cairo0Class(cairo0.argentProxy.abi))).toBe("legacy");
+	});
+
+	test("Cairo 0: a proxy takes the layout of the implementation it is given (synthetic pairings)", () => {
+		const proxy = cairo0Class(cairo0.argentProxy.abi);
+		expect(executeLayout(proxy, cairo0Class(cairo0.argentAccount.abi))).toBe(
+			"legacy",
+		);
+		expect(executeLayout(proxy, sierraClass(braavos.abi))).toBe("current");
+		expect(() => executeLayout(proxy, cairo0Class(cairo0.dai.abi))).toThrow(
+			"account class has no __execute__ function",
+		);
 	});
 
 	test("Cairo 0: a class with neither __execute__ nor __default__ is rejected (DAI, block 60000)", () => {

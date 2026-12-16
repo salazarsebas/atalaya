@@ -29,7 +29,7 @@ export interface RawCall {
 export interface DecodedCall extends RawCall {
 	/**
 	 * ABI name of the called function, or null when the target ABI is unavailable or the target
-	 * is a Cairo 0 proxy that forwards the selector to its implementation.
+	 * is a Cairo 0 proxy that forwards the selector to an implementation whose ABI is not given.
 	 */
 	function: string | null;
 	/**
@@ -58,9 +58,10 @@ const ADDRESS_LIMIT = 2n ** 251n;
  * A Cairo 0 class is `legacy` when it declares `__execute__(call_array_len,
  * call_array: CallArray*, calldata_len, calldata: felt*)`, `CallArray` being
  * four felts. A Cairo 0 class without `__execute__` but with a raw
- * `__default__` is assumed to be an account proxy, also `legacy`: this
- * function is only meant for transaction senders, and the implementation the
- * proxy forwards to is not resolved yet (#20).
+ * `__default__` is an account proxy: its layout is the one of
+ * `implementationClass`, the class it forwards to at that block, when given.
+ * Without it the proxy is assumed `legacy`, as Cairo 0 accounts are: this
+ * function is only meant for transaction senders.
  *
  * A Sierra class is `current` when it declares `__execute__` with a single
  * `Array<Call>` or `Span<Call>` input, `Call` being a struct of a
@@ -68,12 +69,17 @@ const ADDRESS_LIMIT = 2n ** 251n;
  *
  * Throws `DecodeError` for any other account.
  */
-export function executeLayout(accountClass: unknown): ExecuteLayout {
+export function executeLayout(
+	accountClass: unknown,
+	implementationClass?: unknown,
+): ExecuteLayout {
 	const cairo0 = isCairo0Class(accountClass);
 	const abi = parseClassAbi(accountClass);
 	const execute = abi.functions.get("__execute__");
 	if (cairo0 && execute === undefined && hasDefaultEntryPoint(abi)) {
-		return "legacy";
+		return implementationClass === undefined
+			? "legacy"
+			: executeLayout(implementationClass);
 	}
 	if (execute === undefined || execute.kind !== "function") {
 		throw new DecodeError("account class has no __execute__ function");
@@ -221,20 +227,26 @@ function functionBySelector(abi: Abi, key: bigint): AbiFunction | undefined {
 
 /**
  * Decodes the arguments of one call with the ABI of the target class at that
- * block. The call is returned with its raw felts when the ABI is null, when
- * the selector matches no function of a Cairo 0 proxy (see
- * `hasDefaultEntryPoint`), which forwards it to an implementation not resolved
- * yet (#20), and, with its function name, when the function takes raw input.
+ * block. When the selector matches no function of a Cairo 0 proxy (see
+ * `hasDefaultEntryPoint`), the call is decoded with `implementation`, the ABI
+ * of the class the proxy forwards to at that block, and kept with its raw
+ * felts when that is null or not given. An implementation that is itself a
+ * proxy is not followed further. The call is also returned raw when the ABI is
+ * null and, with its function name, when the function takes raw input.
  * Throws `UnknownFunctionError` when the selector matches no external or view
  * function of any other ABI and `DecodeError` when the felts do not fit its
  * inputs exactly.
  */
-export function decodeCall(abi: Abi | null, call: RawCall): DecodedCall {
+export function decodeCall(
+	abi: Abi | null,
+	call: RawCall,
+	implementation: Abi | null = null,
+): DecodedCall {
 	if (abi === null) return { ...call, function: null, inputs: null };
 	const fn = functionBySelector(abi, call.selector);
 	if (fn === undefined) {
 		if (hasDefaultEntryPoint(abi)) {
-			return { ...call, function: null, inputs: null };
+			return decodeCall(implementation, call);
 		}
 		throw new UnknownFunctionError(call.selector);
 	}
@@ -267,14 +279,27 @@ function withContext<T>(context: string, decode: () => T): T {
  * Splits an account `__execute__` calldata and decodes every call with
  * `decodeCall`. `abiOf` returns the ABI of a target at the block of the
  * transaction; when it returns null, that call keeps its raw felts and the
- * others are still decoded. Errors of `abiOf` and `decodeCall` propagate.
+ * others are still decoded. `implementationOf` returns the ABI of the class a
+ * Cairo 0 proxy target forwards to at that block, and is only called for a
+ * selector the proxy does not declare. Errors of `abiOf`, `implementationOf`
+ * and `decodeCall` propagate.
  */
 export function decodeExecute(
 	calldata: readonly (string | bigint)[],
 	layout: ExecuteLayout,
 	abiOf: (to: bigint) => Abi | null,
+	implementationOf: (to: bigint) => Abi | null = () => null,
 ): DecodedCall[] {
-	return splitExecuteCalldata(calldata, layout).map((call) =>
-		decodeCall(abiOf(call.to), call),
-	);
+	return splitExecuteCalldata(calldata, layout).map((call) => {
+		const abi = abiOf(call.to);
+		return decodeCall(
+			abi,
+			call,
+			abi !== null &&
+				hasDefaultEntryPoint(abi) &&
+				functionBySelector(abi, call.selector) === undefined
+				? implementationOf(call.to)
+				: null,
+		);
+	});
 }

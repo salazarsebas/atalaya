@@ -1,4 +1,5 @@
 import { toFelt } from "@atalaya/decoder";
+import { isProxySlot, type ProxyLayout } from "./proxy";
 import type { StateUpdate } from "./state-update";
 
 /** Thrown when applied state updates contradict the chain or each other. */
@@ -32,12 +33,32 @@ export class AmbiguousClassError extends RegistryError {
 	}
 }
 
-type ClassChangeKind = "seeded" | "deployed" | "replaced";
+/**
+ * Thrown when the implementation slot of a Cairo 0 proxy changed in the block of an event, so
+ * events of that block may come from either implementation. Like a class replacement, it is
+ * never resolved by guessing.
+ */
+export class AmbiguousImplementationError extends AmbiguousClassError {
+	override name = "AmbiguousImplementationError";
 
-interface ClassChange {
+	constructor(
+		address: string,
+		blockNumber: number,
+		before: string,
+		after: string,
+	) {
+		super(address, blockNumber, before, after);
+		this.message = `implementation of ${address} changed in block ${blockNumber}: ${before} before the change, ${after} after`;
+	}
+}
+
+type ChangeKind = "seeded" | "deployed" | "replaced";
+
+/** A class hash bound to an address, or a value written to a proxy implementation slot. */
+interface Change {
 	blockNumber: number;
-	classHash: bigint;
-	kind: ClassChangeKind;
+	value: bigint;
+	kind: ChangeKind;
 }
 
 export interface RegistryHead {
@@ -51,9 +72,15 @@ export interface ClassRegistry {
 	readonly head: RegistryHead | undefined;
 	/**
 	 * Records the class of a contract deployed before `fromBlock`, read with `starknet_getClassHashAt`
-	 * at `fromBlock - 1`. Only allowed before the first `apply`.
+	 * at `fromBlock - 1`, and the values of its proxy implementation slots (`PROXY_SLOTS`) read with
+	 * `starknet_getStorageAt` at `fromBlock - 1`, keyed by storage key. A slot that is not seeded
+	 * cannot be resolved until the block after its first write. Only allowed before the first `apply`.
 	 */
-	seed(address: string, classHash: string): void;
+	seed(
+		address: string,
+		classHash: string,
+		proxySlots?: Readonly<Record<string, string>>,
+	): void;
 	/**
 	 * Applies the state update of block `blockNumber`. Blocks must be applied in order from
 	 * `fromBlock`, and each `old_root` must equal the previous `new_root`. Nothing changes if it throws.
@@ -69,17 +96,44 @@ export interface ClassRegistry {
 	 * `AmbiguousClassError` if the class was replaced by another one in that block.
 	 */
 	classHashForEvent(address: string, blockNumber: number): string | undefined;
+	/**
+	 * The implementation class of the Cairo 0 proxy at `address` at the end of block `blockNumber`,
+	 * as its getter would return it (resolved to the class of that contract for a proxy that
+	 * stores an address), or undefined when the slot is zero or the contract is not deployed.
+	 */
+	implementationAt(
+		address: string,
+		blockNumber: number,
+		layout: ProxyLayout,
+	): string | undefined;
+	/**
+	 * The implementation class that emitted an event of the proxy at `address` in block
+	 * `blockNumber`, or undefined when the slot is zero or the contract is not deployed. For a
+	 * proxy that stores an address, the class of that contract comes from `classHashForEvent`.
+	 *
+	 * Throws `AmbiguousImplementationError` if the slot changed to another value in that block,
+	 * like `classHashForEvent` for a class replacement. A contract deployed in that block starts
+	 * from zero, so the implementation write of its constructor makes its deploy block ambiguous
+	 * too: deploy-block implementation events of Argent and Braavos accounts are ambiguous by
+	 * design. The merged state diff hides intermediate writes, and Braavos writes the slot twice
+	 * in its deploy transaction (two `Upgraded` events in block 59990, tx 0x38fdaafd...dd5).
+	 */
+	implementationForEvent(
+		address: string,
+		blockNumber: number,
+		layout: ProxyLayout,
+	): string | undefined;
 }
 
 const hex = (value: bigint) => `0x${value.toString(16)}`;
 
 /** Index of the last change at or before `blockNumber`, or -1. */
-function lastChangeAt(changes: ClassChange[], blockNumber: number): number {
+function lastChangeAt(changes: Change[], blockNumber: number): number {
 	let low = 0;
 	let high = changes.length;
 	while (low < high) {
 		const middle = (low + high) >>> 1;
-		if ((changes[middle] as ClassChange).blockNumber <= blockNumber) {
+		if ((changes[middle] as Change).blockNumber <= blockNumber) {
 			low = middle + 1;
 		} else {
 			high = middle;
@@ -94,7 +148,9 @@ function lastChangeAt(changes: ClassChange[], blockNumber: number): number {
  *
  * A contract deployed and replaced in the same block appears once in the merged state diff, so
  * only its final class is visible. Proxies that keep their implementation in storage report the
- * proxy class.
+ * proxy class; their implementation comes from `implementationAt` and `implementationForEvent`,
+ * which follow the writes of state diffs to `PROXY_SLOTS`. A slot that changes and changes back
+ * within one block is likewise invisible.
  */
 export function createClassRegistry(
 	options: { fromBlock?: number } = {},
@@ -103,7 +159,8 @@ export function createClassRegistry(
 	if (!Number.isSafeInteger(fromBlock) || fromBlock < 0) {
 		throw new RegistryError(`invalid fromBlock ${fromBlock}`);
 	}
-	const history = new Map<bigint, ClassChange[]>();
+	const history = new Map<bigint, Change[]>();
+	const slots = new Map<bigint, Map<bigint, Change[]>>();
 	let head: RegistryHead | undefined;
 	let headRoot: bigint | undefined;
 
@@ -126,12 +183,41 @@ export function createClassRegistry(
 		};
 	}
 
-	return {
+	/**
+	 * The value of a proxy slot at the end of `blockNumber`, and, when it was written in that block,
+	 * the value the write replaced (`changed` is true). Undefined when the contract is not deployed
+	 * by then. A contract deployed since `fromBlock` starts from zero.
+	 */
+	function slotAt(address: bigint, slot: bigint, blockNumber: number) {
+		const { changes, index } = changesAt(address, blockNumber);
+		if (index === -1) return undefined;
+		const writes = slots.get(address)?.get(slot) ?? [];
+		const knownFromStart =
+			changes[0]?.kind !== "seeded" || writes[0]?.kind === "seeded";
+		const at = lastChangeAt(writes, blockNumber);
+		const write = writes[at];
+		if (write === undefined && !knownFromStart) {
+			throw new UnknownClassError(
+				`slot ${hex(slot)} of ${hex(address)} was not seeded and not written by block ${blockNumber}`,
+			);
+		}
+		const value = write?.value ?? 0n;
+		if (write?.kind !== "replaced" || write.blockNumber !== blockNumber) {
+			return { value, changed: false };
+		}
+		const before = writes[at - 1];
+		if (before === undefined && !knownFromStart) {
+			return { value, changed: true, previous: undefined };
+		}
+		return { value, changed: true, previous: before?.value ?? 0n };
+	}
+
+	const registry: ClassRegistry = {
 		get head() {
 			return head;
 		},
 
-		seed(address, classHash) {
+		seed(address, classHash, proxySlots = {}) {
 			if (head !== undefined) {
 				throw new RegistryError("seed is only allowed before the first apply");
 			}
@@ -142,13 +228,29 @@ export function createClassRegistry(
 			if (history.has(key)) {
 				throw new RegistryError(`${hex(key)} is already seeded`);
 			}
+			const seeded = new Map<bigint, Change[]>();
+			for (const [slot, value] of Object.entries(proxySlots)) {
+				const slotKey = toFelt(slot);
+				if (!isProxySlot(slotKey)) {
+					throw new RegistryError(
+						`${hex(slotKey)} is not a proxy implementation slot`,
+					);
+				}
+				if (seeded.has(slotKey)) {
+					throw new RegistryError(`slot ${hex(slotKey)} is seeded twice`);
+				}
+				seeded.set(slotKey, [
+					{ blockNumber: fromBlock, value: toFelt(value), kind: "seeded" },
+				]);
+			}
 			history.set(key, [
 				{
 					blockNumber: fromBlock,
-					classHash: toFelt(classHash),
+					value: toFelt(classHash),
 					kind: "seeded",
 				},
 			]);
+			if (seeded.size > 0) slots.set(key, seeded);
 		},
 
 		apply(blockNumber, update) {
@@ -163,10 +265,10 @@ export function createClassRegistry(
 					`block ${blockNumber} has old_root ${hex(update.oldRoot)}, but block ${blockNumber - 1} has new_root ${hex(headRoot)}`,
 				);
 			}
-			const pending = new Map<bigint, ClassChange[]>();
+			const pending = new Map<bigint, Change[]>();
 			const changesOf = (address: bigint) =>
 				pending.get(address) ?? history.get(address) ?? [];
-			const record = (address: bigint, change: ClassChange) =>
+			const record = (address: bigint, change: Change) =>
 				pending.set(address, [...changesOf(address), change]);
 
 			for (const { address, classHash } of update.deployedContracts) {
@@ -175,7 +277,7 @@ export function createClassRegistry(
 						`block ${blockNumber} deploys ${hex(address)}, which already exists`,
 					);
 				}
-				record(address, { blockNumber, classHash, kind: "deployed" });
+				record(address, { blockNumber, value: classHash, kind: "deployed" });
 			}
 			for (const { address, classHash } of update.replacedClasses) {
 				const changes = changesOf(address);
@@ -192,11 +294,29 @@ export function createClassRegistry(
 						`block ${blockNumber} replaces the class of ${hex(address)} twice`,
 					);
 				}
-				record(address, { blockNumber, classHash, kind: "replaced" });
+				record(address, { blockNumber, value: classHash, kind: "replaced" });
+			}
+
+			const pendingSlots = new Map<bigint, Map<bigint, Change[]>>();
+			for (const { address, key, value } of update.proxySlotWrites) {
+				const written =
+					pendingSlots.get(address) ?? new Map(slots.get(address) ?? []);
+				const writes = written.get(key) ?? [];
+				const last = writes.at(-1);
+				if (last?.kind === "replaced" && last.blockNumber === blockNumber) {
+					throw new RegistryError(
+						`block ${blockNumber} writes slot ${hex(key)} of ${hex(address)} twice`,
+					);
+				}
+				written.set(key, [...writes, { blockNumber, value, kind: "replaced" }]);
+				pendingSlots.set(address, written);
 			}
 
 			for (const [address, changes] of pending) {
 				history.set(address, changes);
+			}
+			for (const [address, written] of pendingSlots) {
+				slots.set(address, written);
 			}
 			head = {
 				blockNumber,
@@ -209,7 +329,7 @@ export function createClassRegistry(
 		classHashAt(address, blockNumber) {
 			const { changes, index } = changesAt(toFelt(address), blockNumber);
 			const change = changes[index];
-			return change === undefined ? undefined : hex(change.classHash);
+			return change === undefined ? undefined : hex(change.value);
 		},
 
 		classHashForEvent(address, blockNumber) {
@@ -224,16 +344,50 @@ export function createClassRegistry(
 				change.kind === "replaced" &&
 				change.blockNumber === blockNumber &&
 				previous !== undefined &&
-				previous.classHash !== change.classHash
+				previous.value !== change.value
 			) {
 				throw new AmbiguousClassError(
 					hex(key),
 					blockNumber,
-					hex(previous.classHash),
-					hex(change.classHash),
+					hex(previous.value),
+					hex(change.value),
 				);
 			}
-			return hex(change.classHash);
+			return hex(change.value);
+		},
+
+		implementationAt(address, blockNumber, layout) {
+			const slot = slotAt(toFelt(address), layout.slot, blockNumber);
+			if (slot === undefined || slot.value === 0n) return undefined;
+			return layout.target === "class_hash"
+				? hex(slot.value)
+				: registry.classHashAt(hex(slot.value), blockNumber);
+		},
+
+		implementationForEvent(address, blockNumber, layout) {
+			const key = toFelt(address);
+			const slot = slotAt(key, layout.slot, blockNumber);
+			if (slot === undefined) return undefined;
+			if (slot.changed) {
+				if (slot.previous === undefined) {
+					throw new UnknownClassError(
+						`slot ${hex(layout.slot)} of ${hex(key)} was not seeded, so its value before block ${blockNumber} is unknown`,
+					);
+				}
+				if (slot.previous !== slot.value) {
+					throw new AmbiguousImplementationError(
+						hex(key),
+						blockNumber,
+						hex(slot.previous),
+						hex(slot.value),
+					);
+				}
+			}
+			if (slot.value === 0n) return undefined;
+			return layout.target === "class_hash"
+				? hex(slot.value)
+				: registry.classHashForEvent(hex(slot.value), blockNumber);
 		},
 	};
+	return registry;
 }

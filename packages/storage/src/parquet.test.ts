@@ -12,6 +12,9 @@ import { join } from "node:path";
 import { DuckDBInstance } from "@duckdb/node-api";
 import { StorageError } from "./events";
 import {
+	cairo0Events,
+	cairo0Header,
+	cairo0Registry,
 	ethEvents,
 	ethHeader,
 	ethRegistry,
@@ -26,6 +29,13 @@ import { decodeEvents, type EventRow } from "./rows";
 const STRK =
 	"0x4718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d";
 const ETH = "0x49d36570d4e46f48e99674bd3fcc84644ddd6b96f7c741b1562b82f9e004dc7";
+const ETH_PROXY_CLASS =
+	"0xd0e183745e9dae3e4e78a8ffedcce0903fc4900beace4e0abf192d4c202da3";
+const STARKGATE_ERC20 =
+	"0x2760f25d5a4fb2bdde5f561fd0b44a3dee78c28903577d37d669939d97036a0";
+const DAI = "0xda114221cb83fa859dbdb4c44beeaa0bb37c7537ad5ae66fe5e0efd20e6eb3";
+const DAI_CLASS =
+	"0x1cb96b938da26c060d5fd807eef8b580c49490926393a5eeb408a89f84b9b46";
 const STRK_RANGE = { fromBlock: 8987784, toBlock: 8987786 };
 const STRK_FILE = `date=2026-04-20/contract_address=${STRK}/8987784-8987786.parquet`;
 const ETH_FILE = `date=2022-06-13/contract_address=${ETH}/2678-2678.parquet`;
@@ -94,6 +104,7 @@ const expected = (row: EventRow) => ({
 	event_index: row.eventIndex,
 	contract_address: row.contractAddress,
 	class_hash: row.classHash,
+	implementation_class_hash: row.implementationClassHash,
 	event_name: row.eventName,
 	event_path: row.eventPath,
 	keys: row.keys,
@@ -127,6 +138,7 @@ describe("writeEvents", () => {
 			["event_index", "INTEGER"],
 			["contract_address", "VARCHAR"],
 			["class_hash", "VARCHAR"],
+			["implementation_class_hash", "VARCHAR"],
 			["event_name", "VARCHAR"],
 			["event_path", "VARCHAR[]"],
 			["keys", "VARCHAR[]"],
@@ -156,6 +168,7 @@ describe("writeEvents", () => {
 			contract_address: STRK,
 			class_hash:
 				"0x4ad3c1dc8413453db314497945b6903e1c766495a1e60492d44da9c2a986e4b",
+			implementation_class_hash: null,
 			event_name: "src::strk::erc20_lockable::ERC20Lockable::Transfer",
 			event_path: ["Transfer"],
 			keys: [
@@ -202,6 +215,47 @@ describe("writeEvents", () => {
 			{ value: "1466649244725677376" },
 			{ value: "166171504502199542" },
 			{ value: "104364326223771168" },
+		]);
+	});
+
+	test("keeps the implementation class of rows decoded through a proxy (block 60000, tx 0x659efd2d...39c5)", async () => {
+		const rows = await decodeEvents({
+			headers: [cairo0Header],
+			events: cairo0Events,
+			registry: cairo0Registry(),
+			cache: fixtureCache(),
+		});
+		await writeEvents(directory, { fromBlock: 60000, toBlock: 60000 }, rows);
+		expect(
+			await query(
+				`SELECT contract_address, class_hash, implementation_class_hash, event_name
+				FROM ${glob()} ORDER BY event_index`,
+			),
+		).toEqual([
+			{
+				contract_address: DAI,
+				class_hash: DAI_CLASS,
+				implementation_class_hash: null,
+				event_name: "Approval",
+			},
+			{
+				contract_address: DAI,
+				class_hash: DAI_CLASS,
+				implementation_class_hash: null,
+				event_name: "Transfer",
+			},
+			{
+				contract_address: ETH,
+				class_hash: ETH_PROXY_CLASS,
+				implementation_class_hash: STARKGATE_ERC20,
+				event_name: "Transfer",
+			},
+			{
+				contract_address: ETH,
+				class_hash: ETH_PROXY_CLASS,
+				implementation_class_hash: STARKGATE_ERC20,
+				event_name: "Transfer",
+			},
 		]);
 	});
 

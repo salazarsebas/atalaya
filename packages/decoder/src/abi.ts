@@ -109,7 +109,7 @@ export function isCairo0Class(contractClass: unknown): boolean {
  * True when the ABI declares a Cairo 0 `__default__` entry point with raw
  * input, which forwards every selector the class does not declare to another
  * class, as proxies do. Calls and events of such a contract may belong to that
- * other class, the implementation, which is not resolved yet (#20).
+ * other class, the implementation, which the class registry resolves per block.
  */
 export function hasDefaultEntryPoint(abi: Abi): boolean {
 	const fallback = abi.functions.get("__default__");

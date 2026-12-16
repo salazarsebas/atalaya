@@ -29,6 +29,7 @@ const TABLE = `CREATE TABLE events (
 	event_index INTEGER NOT NULL,
 	contract_address VARCHAR NOT NULL,
 	class_hash VARCHAR,
+	implementation_class_hash VARCHAR,
 	event_name VARCHAR,
 	event_path VARCHAR[],
 	keys VARCHAR[] NOT NULL,
@@ -149,6 +150,7 @@ export async function writeEvents(
 			appender.appendInteger(row.eventIndex);
 			appender.appendVarchar(row.contractAddress);
 			optional(row.classHash);
+			optional(row.implementationClassHash);
 			optional(row.eventName);
 			if (row.eventPath === null) {
 				appender.appendNull();

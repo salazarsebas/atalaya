@@ -57,12 +57,36 @@ export const cairo0Block = await json<{
 	block: unknown;
 }>("./mainnet-cairo0-60000.json");
 
-/** DAI class 0x1cb96b93...9b46, recorded at block 60000. */
-const dai = (
-	await json<{ dai: { classHash: string; abi: unknown[] } }>(
-		"../../../decoder/src/fixtures/cairo0-classes.json",
-	)
-).dai;
+interface Cairo0AbiFixture {
+	classHash: string;
+	abi: unknown[];
+}
+
+/**
+ * DAI class 0x1cb96b93...9b46 and the StarkGate ERC20 class 0x2760f25d...36a0, the class of the
+ * ETH implementation contract, recorded at block 60000.
+ */
+const { dai, starkgateErc20 } = await json<{
+	dai: Cairo0AbiFixture;
+	starkgateErc20: Cairo0AbiFixture;
+}>("../../../decoder/src/fixtures/cairo0-classes.json");
+
+/**
+ * The classes `starknet_getClassHashAt` returned at block 59999 for DAI, ETH and the ETH
+ * implementation contract 0x48624e08...42d, ETH's `impl_address` from `starknet_getStorageAt` at
+ * 59999, and the state update of block 60000, from the registry tests.
+ */
+const block60000 = (
+	await json<{
+		block60000: {
+			seeds: {
+				classHashAt: Record<string, string>;
+				storageAt: Record<string, Record<string, string>>;
+			};
+			stateUpdate: unknown;
+		};
+	}>("../../../registry/src/fixtures/mainnet-proxies.json")
+).block60000;
 
 /** State updates of mainnet blocks 8987784 to 8987786 and the STRK upgrade, from the registry tests. */
 const registryFixture = await json<{
@@ -96,11 +120,18 @@ const sierra = ({ abi, contractClassVersion }: AbiFixture) => ({
 	abi,
 });
 
+const cairo0 = ({ abi }: Cairo0AbiFixture) => ({
+	program: "",
+	entry_points_by_type: {},
+	abi,
+});
+
 const classes = new Map<string, unknown>([
 	[oldStrk.classHash, sierra(oldStrk)],
 	[newStrk.classHash, sierra(newStrk)],
 	[eth.classHash, eth.class],
-	[dai.classHash, { program: "", entry_points_by_type: {}, abi: dai.abi }],
+	[dai.classHash, cairo0(dai)],
+	[starkgateErc20.classHash, cairo0(starkgateErc20)],
 ]);
 
 /** A class cache over the recorded classes that counts lookups per class hash. */
@@ -142,9 +173,15 @@ export const strkHeaders: BlockHeader[] = Object.values(strk.blocks).map(
 export const ethEvents: EmittedEvent[] = parseEmittedEvents(eth.events);
 export const ethHeader: BlockHeader = parseBlockHeader(eth.block);
 
-/** Resolves ETH to the class `starknet_getClassHashAt` returned at block 2678. */
+/**
+ * Resolves ETH to the class `starknet_getClassHashAt` returned at block 2678. Its implementation
+ * is not recorded, so looking it up fails the test.
+ */
 export const ethRegistry = {
 	classHashForEvent: () => eth.classHash,
+	implementationForEvent: (): string | undefined => {
+		throw new Error("the ETH implementation at block 2678 is not recorded");
+	},
 };
 
 export const cairo0Events: EmittedEvent[] = parseEmittedEvents(
@@ -152,7 +189,17 @@ export const cairo0Events: EmittedEvent[] = parseEmittedEvents(
 );
 export const cairo0Header: BlockHeader = parseBlockHeader(cairo0Block.block);
 
-/** Resolves DAI and ETH to the classes `starknet_getClassHashAt` returned at block 60000. */
-export const cairo0Registry = {
-	classHashForEvent: (address: string) => cairo0Block.classHashes[address],
-};
+/**
+ * A registry seeded at block 59999 with DAI, ETH and its implementation contract, that has
+ * applied the state update of block 60000.
+ */
+export function cairo0Registry() {
+	const registry = createClassRegistry({ fromBlock: 60000 });
+	for (const [address, classHash] of Object.entries(
+		block60000.seeds.classHashAt,
+	)) {
+		registry.seed(address, classHash, block60000.seeds.storageAt[address]);
+	}
+	registry.apply(60000, parseStateUpdate(block60000.stateUpdate));
+	return registry;
+}
